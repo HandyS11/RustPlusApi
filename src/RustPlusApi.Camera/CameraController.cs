@@ -8,7 +8,8 @@ namespace RustPlusApi.Camera;
 /// <summary>
 /// Managed session for one subscribed camera: keeps the subscription alive by periodically
 /// re-sending the subscribe request (the server stops streaming rays for stale subscriptions),
-/// forwards ray frames via <see cref="OnFrameReceived"/>, and exposes the press-and-release
+/// forwards ray frames via <see cref="OnFrameReceived"/> and, with view version 2, the entities in
+/// view via <see cref="OnViewReceived"/> (tracked in <see cref="Scene"/>), and exposes the press-and-release
 /// input helpers (<see cref="ZoomAsync"/>, <see cref="ShootAsync"/>, <see cref="ReloadAsync"/>)
 /// used by PTZ cameras and auto-turrets. Mirrors the <c>Camera</c> class of
 /// liamcottle/rustplus.js. Dispose to stop the keep-alive and unsubscribe.
@@ -34,12 +35,18 @@ public sealed class CameraController : IAsyncDisposable
     private readonly IRustPlus _rustPlus;
     private bool _disposed;
 
-    private CameraController(IRustPlus rustPlus, string cameraId, CameraInfo info, TimeSpan resubscribeInterval)
+    private CameraController(IRustPlus rustPlus,
+        string cameraId,
+        CameraSubscribeOptions options,
+        CameraInfo info,
+        TimeSpan resubscribeInterval)
     {
         _rustPlus = rustPlus;
         CameraId = cameraId;
+        Options = options;
         Info = info;
         _rustPlus.OnCameraRaysReceived += ForwardFrame;
+        _rustPlus.OnCameraViewReceived += ForwardView;
         _keepAlive = resubscribeInterval > TimeSpan.Zero
             ? KeepAliveAsync(resubscribeInterval)
             : Task.CompletedTask;
@@ -50,6 +57,19 @@ public sealed class CameraController : IAsyncDisposable
 
     /// <summary>Camera description from the most recent successful subscribe.</summary>
     public CameraInfo Info { get; private set; }
+
+    /// <summary>The options every subscribe and renewal of this session sends.</summary>
+    public CameraSubscribeOptions Options { get; }
+
+    /// <summary>Whether the server granted the entity view (<see cref="CameraViewVersion.Entities"/>, Rust+
+    /// premium), so <see cref="OnViewReceived"/> fires and <see cref="Scene"/> fills. Read from
+    /// <see cref="Info"/>, so it follows each renewal.</summary>
+    public bool HasEntityView => Info.Version >= (uint)CameraViewVersion.Entities;
+
+    /// <summary>The entities the camera currently sees, kept up to date from every view the session
+    /// receives before <see cref="OnViewReceived"/> is raised. Stays empty unless
+    /// <see cref="HasEntityView"/>.</summary>
+    public CameraScene Scene { get; } = new();
 
     /// <summary>Whether the camera is an auto-turret. Detected via the
     /// <see cref="CameraControlFlags.Reload"/> flag — only turrets expose a reload input.
@@ -82,6 +102,7 @@ public sealed class CameraController : IAsyncDisposable
 
         _disposed = true;
         _rustPlus.OnCameraRaysReceived -= ForwardFrame;
+        _rustPlus.OnCameraViewReceived -= ForwardView;
 #if NET10_0_OR_GREATER
         await _cts.CancelAsync().ConfigureAwait(false);
 #else
@@ -121,6 +142,10 @@ public sealed class CameraController : IAsyncDisposable
     /// <summary>Occurs when a ray frame for the subscribed camera is received.</summary>
     public event EventHandler<CameraRaysEventArg>? OnFrameReceived;
 
+    /// <summary>Occurs when the entities in the camera's view are received, after <see cref="Scene"/> has
+    /// applied them. Only when <see cref="HasEntityView"/>.</summary>
+    public event EventHandler<CameraViewEventArg>? OnViewReceived;
+
     /// <summary>Occurs when a keep-alive renewal attempt fails: the server refused the
     /// re-subscribe (e.g. <see cref="RustPlusErrorCode.NotFound"/> after the camera was
     /// destroyed in game) or the client was disconnected (reported as
@@ -131,8 +156,8 @@ public sealed class CameraController : IAsyncDisposable
     public event EventHandler<ErrorMessage>? OnKeepAliveFailed;
 
     /// <summary>
-    /// Subscribes to <paramref name="cameraId"/> and returns a controller that keeps the
-    /// subscription alive until disposed.
+    /// Subscribes to <paramref name="cameraId"/> with view version <see cref="CameraViewVersion.Rays"/>
+    /// and returns a controller that keeps the subscription alive until disposed.
     /// </summary>
     /// <param name="rustPlus">A connected client.</param>
     /// <param name="cameraId">The camera identifier configured in game (case-sensitive).</param>
@@ -141,12 +166,42 @@ public sealed class CameraController : IAsyncDisposable
     /// <see cref="TimeSpan.Zero"/> or negative to disable renewal.</param>
     /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
     /// <returns>A <see cref="Response{T}"/> whose data is the live controller on success.</returns>
+    public static Task<Response<CameraController?>> SubscribeAsync(IRustPlus rustPlus,
+        string cameraId,
+        TimeSpan? resubscribeInterval = null,
+        CancellationToken cancellationToken = default) =>
+        SubscribeAsync(rustPlus, cameraId, new CameraSubscribeOptions(), resubscribeInterval, cancellationToken);
+
+    /// <summary>
+    /// Subscribes to <paramref name="cameraId"/> with the given options and returns a controller that
+    /// keeps the subscription alive, renewing it with the same options, until disposed.
+    /// </summary>
+    /// <param name="rustPlus">A connected client.</param>
+    /// <param name="cameraId">The camera identifier configured in game (case-sensitive).</param>
+    /// <param name="options">The view version to ask for and whether to skip the ray stream. Check
+    /// <see cref="HasEntityView"/> on the controller: an account without Rust+ premium is granted
+    /// <see cref="CameraViewVersion.Rays"/>.</param>
+    /// <param name="resubscribeInterval">How often to renew the subscription;
+    /// <see cref="DefaultResubscribeInterval"/> when <see langword="null"/>,
+    /// <see cref="TimeSpan.Zero"/> or negative to disable renewal.</param>
+    /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
+    /// <returns>A <see cref="Response{T}"/> whose data is the live controller on success.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     public static async Task<Response<CameraController?>> SubscribeAsync(IRustPlus rustPlus,
         string cameraId,
+        CameraSubscribeOptions options,
         TimeSpan? resubscribeInterval = null,
         CancellationToken cancellationToken = default)
     {
-        var response = await rustPlus.SubscribeToCameraAsync(cameraId, cancellationToken).ConfigureAwait(false);
+#pragma warning disable CA1510 // ArgumentNullException.ThrowIfNull is not available on netstandard2.0
+        if (options is null)
+        {
+            throw new ArgumentNullException(nameof(options));
+        }
+#pragma warning restore CA1510
+
+        var response = await rustPlus.SubscribeToCameraAsync(cameraId, options, cancellationToken)
+            .ConfigureAwait(false);
         if (!response.IsSuccess || response.Data is null)
         {
             return new Response<CameraController?>
@@ -158,7 +213,7 @@ public sealed class CameraController : IAsyncDisposable
         return new Response<CameraController?>
         {
             IsSuccess = true,
-            Data = new CameraController(rustPlus, cameraId, response.Data,
+            Data = new CameraController(rustPlus, cameraId, options, response.Data,
                 resubscribeInterval ?? DefaultResubscribeInterval)
         };
     }
@@ -376,6 +431,12 @@ public sealed class CameraController : IAsyncDisposable
 
     private void ForwardFrame(object? sender, CameraRaysEventArg frame) => OnFrameReceived?.Invoke(this, frame);
 
+    private void ForwardView(object? sender, CameraViewEventArg view)
+    {
+        Scene.Apply(view);
+        OnViewReceived?.Invoke(this, view);
+    }
+
     private async Task KeepAliveAsync(TimeSpan interval)
     {
         while (!_cts.IsCancellationRequested)
@@ -383,7 +444,8 @@ public sealed class CameraController : IAsyncDisposable
             await Task.Delay(interval, _cts.Token).ConfigureAwait(false);
             try
             {
-                var response = await _rustPlus.SubscribeToCameraAsync(CameraId, _cts.Token).ConfigureAwait(false);
+                var response = await _rustPlus.SubscribeToCameraAsync(CameraId, Options, _cts.Token)
+                    .ConfigureAwait(false);
                 if (response is { IsSuccess: true, Data: not null })
                 {
                     Info = response.Data;

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using RustPlusApi.Data;
 using RustPlusApi.Data.Cameras;
 using RustPlusApi.Data.Clans;
@@ -15,7 +16,7 @@ namespace RustPlusApi.Camera.UnitTests;
 /// returning a failed <see cref="Response"/>, and a client that still reports
 /// <see cref="IsConnected"/> while its transport is broken.
 /// </summary>
-/// <remarks>Only the five camera members <see cref="CameraController"/> actually touches are
+/// <remarks>Only the camera members <see cref="CameraController"/> actually touches are
 /// implemented; every other member throws, so a controller change that starts calling one fails
 /// loudly here instead of silently passing against a stub that returns defaults.</remarks>
 internal sealed class FakeRustPlus : IRustPlus
@@ -46,11 +47,17 @@ internal sealed class FakeRustPlus : IRustPlus
             IsSuccess = true
         });
 
+    /// <summary>The options of every subscribe, in order (the initial one plus every renewal).</summary>
+    internal ConcurrentQueue<CameraSubscribeOptions> SubscribedOptions { get; } = new();
+
     /// <summary>How many times a subscribe was requested (the initial one plus every renewal).</summary>
     internal int SubscribeCount => Volatile.Read(ref _subscribeCount);
 
     /// <summary>How many times an unsubscribe was requested.</summary>
     internal int UnsubscribeCount => Volatile.Read(ref _unsubscribeCount);
+
+    /// <summary>Whether anything is subscribed to <see cref="OnCameraViewReceived"/>.</summary>
+    internal bool HasViewSubscribers => OnCameraViewReceived is not null;
 
     /// <inheritdoc/>
     public bool IsConnected { get; set; } = true;
@@ -59,15 +66,22 @@ internal sealed class FakeRustPlus : IRustPlus
     public event EventHandler<CameraRaysEventArg>? OnCameraRaysReceived;
 
     /// <inheritdoc/>
-    public Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
-        CancellationToken cancellationToken = default) =>
-        OnSubscribe(Interlocked.Increment(ref _subscribeCount), cancellationToken);
+    public event EventHandler<CameraViewEventArg>? OnCameraViewReceived;
 
     /// <inheritdoc/>
-    /// <remarks>Not implemented yet: no controller path asks for a view version.</remarks>
+    /// <remarks>Throws: the controller always subscribes with its options, through the other
+    /// overload.</remarks>
+    public Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
     public Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
         CameraSubscribeOptions options,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        CancellationToken cancellationToken = default)
+    {
+        SubscribedOptions.Enqueue(options);
+        return OnSubscribe(Interlocked.Increment(ref _subscribeCount), cancellationToken);
+    }
 
     /// <inheritdoc/>
     public Task<Response> UnsubscribeFromCameraAsync(CancellationToken cancellationToken = default)
@@ -201,13 +215,14 @@ internal sealed class FakeRustPlus : IRustPlus
     /// <param name="frame">The frame to publish.</param>
     internal void RaiseFrame(CameraRaysEventArg frame) => OnCameraRaysReceived?.Invoke(this, frame);
 
+    /// <summary>Raises <see cref="OnCameraViewReceived"/> as the socket layer would.</summary>
+    /// <param name="view">The view to publish.</param>
+    internal void RaiseView(CameraViewEventArg view) => OnCameraViewReceived?.Invoke(this, view);
+
     // Everything below is outside this fake's purpose: the socket-lifecycle events are never
     // raised, and every non-camera call throws so a controller change that starts using one fails
     // loudly here rather than passing against a stub that quietly returns a default.
 #pragma warning disable CS0067 // deliberately never raised: nothing under test subscribes to these
-
-    /// <inheritdoc/>
-    public event EventHandler<CameraViewEventArg>? OnCameraViewReceived;
 
     /// <inheritdoc/>
     public event EventHandler<SmartDeviceEventArg>? OnSmartDeviceTriggered;
