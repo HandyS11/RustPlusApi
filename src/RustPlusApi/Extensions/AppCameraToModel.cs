@@ -80,7 +80,7 @@ public static class AppCameraToModel
             Position = entity.Position.ToVector3(),
             Rotation = entity.Rotation.ToVector3(),
             Size = entity.Size.ToVector3(),
-            Name = entity.Name
+            Name = entity.ShouldSerializeName() ? entity.Name : null
         };
     }
 
