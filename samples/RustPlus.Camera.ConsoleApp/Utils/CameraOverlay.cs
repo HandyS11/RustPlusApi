@@ -8,7 +8,7 @@ namespace RustPlus.Camera.ConsoleApp.Utils;
 /// <summary>
 /// Marks what a camera sees on a <see cref="CameraRenderer"/> render, placed with
 /// <see cref="CameraProjection"/>: a box around each player a ray frame lists (every view version), and
-/// a cross on each entity of a <see cref="CameraScene"/> (view version 2, Rust+ premium).
+/// a cross on each entity of a <see cref="CameraScene"/> (view version 2, Rust premium).
 /// </summary>
 internal static class CameraOverlay
 {

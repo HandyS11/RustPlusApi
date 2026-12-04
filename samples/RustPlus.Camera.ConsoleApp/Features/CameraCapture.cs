@@ -13,7 +13,7 @@ namespace RustPlus.Camera.ConsoleApp.Features;
 /// (which renews the subscription every 5 s to keep the stream alive), records every received
 /// frame for a fixed duration, then writes a JSON fixture of the raw frames, with the camera pose and
 /// the players each lists, plus the rendered PNG. It asks for the entity view: when the server grants
-/// it (Rust+ premium) the views are recorded too, and a second PNG marks what was in view.
+/// it (Rust premium) the views are recorded too, and a second PNG marks what was in view.
 /// </summary>
 /// <remarks>Player names in the output are replaced with <c>"Player"</c>, so a capture can be
 /// committed as a fixture without naming anyone.</remarks>
@@ -57,7 +57,7 @@ internal sealed class CameraCapture(IRustPlus rustPlus)
         CameraFrame? latestFrame = null;
         Console.WriteLine(controller.HasEntityView
             ? $"Granted view version {info.Version}: recording the entity view too."
-            : $"Granted view version {info.Version ?? 1}: rays only (the entity view needs Rust+ premium).");
+            : $"Granted view version {info.Version ?? 1}: rays only (the entity view needs Rust premium).");
 
         void OnRays(object? _, CameraRaysEventArg frame)
         {

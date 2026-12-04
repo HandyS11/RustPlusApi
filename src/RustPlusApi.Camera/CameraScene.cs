@@ -5,7 +5,7 @@ namespace RustPlusApi.Camera;
 
 /// <summary>
 /// The entities a camera currently sees, kept up to date from its <see cref="CameraView"/> stream (view
-/// version 2, Rust+ premium). Feed every view to <see cref="Apply"/> in arrival order: a snapshot
+/// version 2, Rust premium). Feed every view to <see cref="Apply"/> in arrival order: a snapshot
 /// replaces the whole set, and a delta adds, updates and removes entities.
 /// <see cref="CameraController"/> keeps one for you in <see cref="CameraController.Scene"/>.
 /// </summary>

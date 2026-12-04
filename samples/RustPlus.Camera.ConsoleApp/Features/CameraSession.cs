@@ -15,7 +15,7 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
     /// <summary>How many scene entities the in-view listing prints before summarising the rest.</summary>
     private const int ListedEntities = 15;
 
-    /// <summary>Asks for the entity view (Rust+ premium) on top of the rays. A server that does not
+    /// <summary>Asks for the entity view (Rust premium) on top of the rays. A server that does not
     /// grant it answers with view version 1 instead of an error, so it is safe to always ask.</summary>
     private static readonly CameraSubscribeOptions Options = new()
     {
@@ -88,7 +88,7 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
                     $"Supported controls: {(flags == CameraControlFlags.None ? "none (static camera)" : flags)}{deviceKind}");
                 Console.WriteLine(controller.HasEntityView
                     ? $"View version {controller.Info.Version}: rays plus the entities in view."
-                    : $"View version {controller.Info.Version ?? 1}: rays only (the entity view needs Rust+ premium).");
+                    : $"View version {controller.Info.Version ?? 1}: rays only (the entity view needs Rust premium).");
                 lock (renderLock)
                 {
                     if (skippedFrames > 0)

@@ -335,7 +335,7 @@ if (camera.HasEntityView)
 }
 ```
 
-Asking is harmless without Rust+ premium: the server grants version 1, `HasEntityView` stays
+Asking is harmless without Rust premium: the server grants version 1, `HasEntityView` stays
 `false`, and the rays stream as usual.
 
 > [!NOTE]
@@ -434,6 +434,15 @@ from the player's position and `Size` covers every pixel the player's rays hit.
 The sample's capture mode made the image above on a live server, from `PTZ01` facing the sleeping
 character. The box is drawn from the frame's `Entities` with `CameraProjection`. It runs off the
 top edge because the head is above the frame.
+
+![CAM01's render with each entity of the entity view marked by a cyan cross](../images/cameras/cam01-entities-marked.png)
+
+The image above comes from the same capture mode with the entity view granted (Rust premium),
+on 2026-12-05. It shows `CAM01` with a cross on each of the 95 entities in its `CameraScene`,
+placed with `TryProjectWorld`. An entity's position is its model's origin, usually at its base,
+so the crosses sit at the foot of each structure, pole and deployable the rays reach. Replayed
+from a recording of the same camera, the scene's deltas give exactly the server's next full
+snapshot.
 
 ### What each device looks like
 

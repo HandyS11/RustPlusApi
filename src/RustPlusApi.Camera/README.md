@@ -56,7 +56,7 @@ Frames accumulate — each `AddRays` fills in more samples, so the image sharpen
 
 ### Entities in view
 
-Rust+ premium accounts can ask for view version 2, which streams the entities the camera sees;
+Rust premium accounts can ask for view version 2, which streams the entities the camera sees;
 other accounts are granted version 1, so asking is harmless. `CameraProjection` places players and
 entities on the render, to mark them:
 

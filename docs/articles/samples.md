@@ -84,7 +84,7 @@ ASCII preview, PNG save, movement & mouse look, PTZ zoom, turret shoot/reload
 Renders the camera protocol of Rust server build 27096015 and later.
 
 It asks for the [entity view](cameras.md#the-entity-view-view-version-2-rust-premium) and shows
-the view version the server granted. Without Rust+ premium that is version 1, and the session works
+the view version the server granted. Without Rust premium that is version 1, and the session works
 as before. `v` lists what is in view: the players the latest frame lists and, with the entity view,
 the scene's entities by distance. `o` saves the render and, when something is in view, a second
 PNG with each player boxed and each scene entity marked

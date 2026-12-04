@@ -82,7 +82,7 @@ public sealed class CameraControllerViewTests
 
     [Theory]
     [InlineData(null, false)] // a server from before view versions
-    [InlineData(1u, false)] // asked for entities without Rust+ premium: downgraded to rays
+    [InlineData(1u, false)] // asked for entities without Rust premium: downgraded to rays
     [InlineData(2u, true)]
     [InlineData(3u, true)] // a later version still carries the entity view
     public async Task HasEntityView_FollowsTheGrantedVersion(uint? granted, bool expected)
@@ -96,7 +96,7 @@ public sealed class CameraControllerViewTests
     public async Task HasEntityView_FollowsARenewalThatGrantsAnotherVersion()
     {
         // Granted the entity view at first, then rays only from the first renewal on: say the
-        // account's Rust+ premium lapsed. The controller reads the version from each renewal's info.
+        // account's Rust premium lapsed. The controller reads the version from each renewal's info.
         var client = new FakeRustPlus
         {
             OnSubscribe = static (call, _) => Task.FromResult(new Response<CameraInfo?>

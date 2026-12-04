@@ -179,7 +179,7 @@ public sealed class CameraController : IAsyncDisposable
     /// <param name="rustPlus">A connected client.</param>
     /// <param name="cameraId">The camera identifier configured in game (case-sensitive).</param>
     /// <param name="options">The view version to ask for and whether to skip the ray stream. Check
-    /// <see cref="HasEntityView"/> on the controller: an account without Rust+ premium is granted
+    /// <see cref="HasEntityView"/> on the controller: an account without Rust premium is granted
     /// <see cref="CameraViewVersion.Rays"/>.</param>
     /// <param name="resubscribeInterval">How often to renew the subscription;
     /// <see cref="DefaultResubscribeInterval"/> when <see langword="null"/>,
