@@ -22,6 +22,25 @@ public class CameraMapperTests
     }
 
     [Fact]
+    public void ToCameraInfo_MapsViewVersion()
+    {
+        var info = MockResponses.SampleCameraInfo();
+        info.Version = 2;
+
+        Assert.Equal(2u, info.ToCameraInfo().Version);
+    }
+
+    [Fact]
+    public void ToCameraInfo_AbsentViewVersion_IsNull()
+    {
+        // version arrived in server build 27096015; an older server omits it.
+        var info = MockResponses.SampleCameraInfo();
+        Assert.False(info.ShouldSerializeVersion());
+
+        Assert.Null(info.ToCameraInfo().Version);
+    }
+
+    [Fact]
     public void ToCameraRaysEvent_MapsFrameAndEntities()
     {
         var rays = MockResponses.CameraRaysBroadcast().CameraRays;

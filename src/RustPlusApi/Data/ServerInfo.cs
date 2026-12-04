@@ -53,4 +53,34 @@ public sealed record ServerInfo
     /// <see langword="null"/> if the server is too old to report it.
     /// </summary>
     public bool? CamerasEnabled { get; init; }
+
+    /// <summary>
+    /// URL of the server's custom map file, or <see langword="null"/> if the server runs a procedural
+    /// map, hides its map (map disabled or fog of war), or is too old to report it.
+    /// </summary>
+    public string? LevelUrl { get; init; }
+
+    /// <summary>
+    /// URL of the server's rendered map image, or <see langword="null"/> if the server hides its map
+    /// (map disabled or fog of war), has not uploaded one, or is too old to report it.
+    /// </summary>
+    public string? MapImageUrl { get; init; }
+
+    /// <summary>
+    /// Source-control change id the server was built from, or <see langword="null"/> if the server
+    /// has no build information or is too old to report it.
+    /// </summary>
+    public string? Changeset { get; init; }
+
+    /// <summary>
+    /// Source-control branch the server was built from (e.g. <c>main</c>, <c>staging</c>), or
+    /// <see langword="null"/> if the server has no build information or is too old to report it.
+    /// </summary>
+    public string? Branch { get; init; }
+
+    /// <summary>
+    /// UTC time the server was built, or <see langword="null"/> if the server has no build
+    /// information or is too old to report it.
+    /// </summary>
+    public DateTime? BuildDate { get; init; }
 }

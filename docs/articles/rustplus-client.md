@@ -122,8 +122,8 @@ and the mapper's message.
 
 | Method | Returns | Notes |
 | --- | --- | --- |
-| `GetInfoAsync()` | `Response<ServerInfo?>` | Name, player counts, map size, wipe time, logo URL. |
-| `GetTimeAsync()` | `Response<TimeInfo?>` | In-game time, sunrise/sunset, day-length parameters. |
+| `GetInfoAsync()` | `Response<ServerInfo?>` | Name, player counts, map size, wipe time, logo URL, custom-map and map-image URLs, server build (changeset, branch, date). |
+| `GetTimeAsync()` | `Response<TimeInfo?>` | In-game time, sunrise/sunset, day-length parameters, in-game calendar date (`Year`/`Month`/`Day`, combined with the time as `GameDateTime`). |
 | `GetMapAsync()` | `Response<ServerMap?>` | Map image bytes and monument list. Large response — cache it. |
 | `GetMapMarkersAsync()` | `Response<MapMarkers?>` | Typed marker dictionaries: players, cargo ship, patrol heli, CH-47, travelling vendor, vending machines, explosions, crates, generic-radius overlays. Event movers carry `Rotation` (degrees, `null` when omitted); unrecognized types land in `UnknownMarkers` (full raw surface incl. `RawType`) instead of failing. |
 

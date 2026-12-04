@@ -34,6 +34,9 @@ public class CameraModelMapperTests
         Assert.Null(frame.CameraRotation);
         Assert.Null(frame.SampleRotation);
         Assert.Empty(frame.Entities);
+        Assert.Null(frame.SampleCount);
+        Assert.Null(frame.SampleJitter);
+        Assert.Null(frame.JitterSeed);
     }
 
     [Fact]
@@ -81,6 +84,9 @@ public class CameraModelMapperTests
         Assert.Null(frame.CameraPosition);
         Assert.Null(frame.CameraRotation);
         Assert.Null(frame.SampleRotation);
+        Assert.Null(frame.SampleCount);
+        Assert.Null(frame.SampleJitter);
+        Assert.Null(frame.JitterSeed);
     }
 
     [Fact]
@@ -112,4 +118,43 @@ public class CameraModelMapperTests
         Assert.Equal(3, frame.CameraRotation!.Z);
         Assert.Equal(6, frame.SampleRotation!.Z);
     }
+
+    [Fact]
+    public void ToCameraFrame_WithSamplingFields_MapsThem()
+    {
+        // sample_count, sample_jitter and jitter_seed arrived in server build 27096015.
+        var frame = SampledRays(0.5f).ToCameraFrame();
+
+        Assert.Equal(3000, frame.SampleCount);
+        Assert.Equal(0.5f, frame.SampleJitter);
+        Assert.Equal(uint.MaxValue, frame.JitterSeed);
+    }
+
+    [Fact]
+    public void ToCameraRaysEvent_WithSamplingFields_MapsThem()
+    {
+        var frame = SampledRays(0.5f).ToCameraRaysEvent();
+
+        Assert.Equal(3000, frame.SampleCount);
+        Assert.Equal(0.5f, frame.SampleJitter);
+        Assert.Equal(uint.MaxValue, frame.JitterSeed);
+    }
+
+    [Fact]
+    public void ToCameraFrame_JitterDisabled_ReportsZeroNotNull()
+    {
+        // The server's rayJitter convar set to 0 disables jitter and sends an explicit 0, which
+        // must not collapse into "not reported".
+        Assert.Equal(0f, SampledRays(0f).ToCameraFrame().SampleJitter);
+        Assert.Equal(0f, SampledRays(0f).ToCameraRaysEvent().SampleJitter);
+    }
+
+    private static AppCameraRays SampledRays(float sampleJitter) => new()
+    {
+        VerticalFov = 65f,
+        RayData = [0],
+        SampleCount = 3000,
+        SampleJitter = sampleJitter,
+        JitterSeed = uint.MaxValue
+    };
 }

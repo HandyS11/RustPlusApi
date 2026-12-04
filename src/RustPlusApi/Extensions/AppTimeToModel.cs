@@ -16,7 +16,10 @@ public static class AppTimeToModel
             TimeScale = appTime.TimeScale,
             Sunrise = appTime.Sunrise,
             Sunset = appTime.Sunset,
-            Time = appTime.Time
+            Time = appTime.Time,
+            Year = appTime.ShouldSerializeYear() ? appTime.Year : null,
+            Month = appTime.ShouldSerializeMonth() ? appTime.Month : null,
+            Day = appTime.ShouldSerializeDay() ? appTime.Day : null
         };
     }
 }
