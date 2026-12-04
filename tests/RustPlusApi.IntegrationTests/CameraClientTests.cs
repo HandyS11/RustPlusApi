@@ -117,6 +117,51 @@ public class CameraClientTests
             subscribes.ToArray()[^1].KnownTreeCells.Order());
     }
 
+    [Theory]
+    [InlineData(4096, 4096)] // a whole 6.4 km map of 100 m cells: all kept
+    [InlineData(4097, 1)] // one new cell past the cap: the set restarts from that cell
+    public async Task SubscribeToCameraAsync_KnownTreeCells_AreCappedAgainstAnUnboundedServer(
+        int cellsSent,
+        int cellsKnown)
+    {
+        var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
+        await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
+        server.Start();
+        await using var client =
+            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
+        await client.ConnectAsync().WaitAsync(Timeout);
+
+        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast(
+            [.. Enumerable.Range(0, cellsSent).Select(index => ((uint)index, 1u))]));
+        await WaitForBroadcastsProcessedAsync(server, client);
+        await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
+
+        var known = Assert.Single(subscribes).KnownTreeCells;
+        Assert.Equal(cellsKnown, known.Length);
+        Assert.Contains(((ulong)(cellsSent - 1) << 32) | 1, known);
+    }
+
+    [Fact]
+    public async Task SubscribeToCameraAsync_KnownCellResentAtTheCap_IsUpdatedNotCleared()
+    {
+        var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
+        await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
+        server.Start();
+        await using var client =
+            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
+        await client.ConnectAsync().WaitAsync(Timeout);
+
+        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast(
+            [.. Enumerable.Range(0, 4096).Select(index => ((uint)index, 1u))]));
+        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast((0, 2)));
+        await WaitForBroadcastsProcessedAsync(server, client);
+        await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
+
+        var known = Assert.Single(subscribes).KnownTreeCells;
+        Assert.Equal(4096, known.Length);
+        Assert.Contains((0UL << 32) | 2, known);
+    }
+
     [Fact]
     public async Task SubscribeToCameraAsync_AfterReconnect_SendsNoKnownTreeCells()
     {

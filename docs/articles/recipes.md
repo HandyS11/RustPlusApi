@@ -178,8 +178,8 @@ await tcs.Task;   // wait until the snapshot is saved
 
 > [!NOTE]
 > `CameraController` also tells you what you are looking at — `IsStaticCamera`, `IsPtzCamera`
-> (`ZoomAsync`), `IsAutoTurret` (`ShootAsync`/`ReloadAsync`), `IsDrone` — and render fidelity
-> is validated against real captured frames. See [Cameras](cameras.md) for details.
+> (`ZoomAsync`), `IsAutoTurret` (`ShootAsync`/`ReloadAsync`), `IsDrone`. Rendering targets the
+> camera protocol of Rust server build 27096015 and later. See [Cameras](cameras.md) for details.
 
 ## 5. Persist and reload credentials
 

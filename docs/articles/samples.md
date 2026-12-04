@@ -80,7 +80,7 @@ Dedicated camera sample built on the [RustPlusApi.Camera](cameras.md) package. T
 mode prompts for a camera identifier and opens a managed `CameraController` session: live
 ASCII preview, PNG save, movement & mouse look, PTZ zoom, turret shoot/reload
 (press+release) — with the device kind detected and shown (static / PTZ / turret / drone).
-Render fidelity is validated against real captured frames.
+Renders the camera protocol of Rust server build 27096015 and later.
 
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp

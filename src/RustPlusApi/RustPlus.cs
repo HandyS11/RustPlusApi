@@ -40,6 +40,13 @@ public class RustPlus(
     private const uint CameraViewVersion = 1;
 
     /// <summary>
+    /// Most tree cells remembered per connection: a whole 6.4 km map of the server's 100 m cells, where
+    /// a camera only ever sees the 11 × 11 within 500 m. The cells come from the server, so the cap keeps
+    /// a hostile or buggy one from growing the set (and every re-subscribe) without bound.
+    /// </summary>
+    private const int MaxKnownTreeCells = 4096;
+
+    /// <summary>
     /// Tree cells (world-grid index → version) the server has sent on this connection. Reported back
     /// on every camera subscribe so the server does not resend them; it resets its own bookkeeping to
     /// exactly this list each time. Written by the receive loop, read by subscribe callers.
@@ -675,6 +682,12 @@ public class RustPlus(
         {
             foreach (var cell in broadcast.CameraTrees.Cells)
             {
+                if (_knownTreeCells.Count >= MaxKnownTreeCells && !_knownTreeCells.ContainsKey(cell.Index))
+                {
+                    // Forgetting is always safe: the server just resends the cells it is not told about.
+                    _knownTreeCells.Clear();
+                }
+
                 _knownTreeCells[cell.Index] = cell.Version;
             }
 
