@@ -8,9 +8,11 @@ using RustPlus.ConsoleApp.Utils;
 // Put it next to this project (gitignored), or pass its path as the first argument.
 //
 // Interactive mode (default): prompts for a camera identifier and opens a managed session
-// (CameraController) with ASCII preview, PNG save, movement/look, PTZ zoom and turret actions.
+// (CameraController) with ASCII preview, PNG save (plus a copy with what is in view marked), an
+// in-view listing, movement/look, PTZ zoom and turret actions. It asks for the entity view, which
+// the server grants to Rust+ premium accounts only.
 //
-// Headless capture mode (render-fixture generation):
+// Headless capture mode (render-fixture generation, player names redacted):
 //   RustPlus.Camera.ConsoleApp [credentialsPath] capture <cameraId> <durationSeconds> [outputDir]
 var captureIndex = Array.FindIndex(args, a => a.Equals("capture", StringComparison.OrdinalIgnoreCase));
 var configFilePath = args.Length > 0 && captureIndex != 0
