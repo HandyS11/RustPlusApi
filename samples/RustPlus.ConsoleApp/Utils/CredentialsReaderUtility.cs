@@ -10,12 +10,17 @@ internal static class CredentialsReaderUtility
         var config = JsonSerializer.Deserialize<Credentials>(configContent, JsonUtilities.JsonConfigOptions)
                      ?? throw new InvalidOperationException("Invalid config file - unable to deserialize");
 
-        if (string.IsNullOrEmpty(config.Ip) ||
-            config.Port <= 0 ||
-            config.PlayerId <= 0 ||
-            config.PlayerToken == 0)
+        if (config.PlayerId <= 0 || config.PlayerToken == 0)
         {
             throw new InvalidOperationException("Invalid config file - missing or invalid credentials");
+        }
+
+        // ip:port is only needed for a direct connection: a pairing can arrive with an empty ip and port 0,
+        // leaving the companion socket (serverId + authToken) as the only way in.
+        if (config.ServerId is null && (string.IsNullOrEmpty(config.Ip) || config.Port <= 0))
+        {
+            throw new InvalidOperationException(
+                "Invalid config file - ip and port are required when serverId is not set (direct connection)");
         }
 
         if (config.ServerId is not null && string.IsNullOrWhiteSpace(config.AuthToken))
