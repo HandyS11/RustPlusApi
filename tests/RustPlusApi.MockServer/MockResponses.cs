@@ -182,6 +182,31 @@ public static class MockResponses
             }
         };
 
+    /// <summary>
+    /// A camera tree-cells broadcast carrying the given (cell index, cell version) pairs with no trees
+    /// in them, for testing the known-tree-cell bookkeeping of <c>SubscribeToCameraAsync</c>.
+    /// </summary>
+    /// <param name="cells">The cells to announce.</param>
+    public static AppBroadcast CameraTreesBroadcast(params (uint Index, uint Version)[] cells)
+    {
+        var trees = new AppTreeCells
+        {
+            CellSize = 64f, GridSize = 64, Radius = 500f
+        };
+        foreach (var (index, version) in cells)
+        {
+            trees.Cells.Add(new AppTreeCells.Cell
+            {
+                Index = index, Version = version
+            });
+        }
+
+        return new AppBroadcast
+        {
+            CameraTrees = trees
+        };
+    }
+
     /// <summary>A camera-rays broadcast, for testing <c>OnCameraRaysReceived</c>.</summary>
     public static AppBroadcast CameraRaysBroadcast() =>
         new()

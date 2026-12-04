@@ -39,14 +39,24 @@ internal sealed class CameraCapture(IRustPlus rustPlus)
         await using var controller = response.Data!;
         var info = controller.Info;
         var renderer = new CameraRenderer(info.Width, info.Height);
-        var fixture = new CaptureFixture(cameraId, info.Width, info.Height, []);
+        var fixture = new CaptureFixture(cameraId, info.Width, info.Height, info.Version, []);
 
         void OnRays(object? _, CameraRaysEventArg frame)
         {
             lock (fixture.Frames)
             {
-                fixture.Frames.Add(new CapturedFrame(frame.SampleOffset, Convert.ToBase64String(frame.RayData)));
-                renderer.AddRays(frame);
+                // Record first: a frame the renderer cannot decode is exactly the one worth keeping.
+                fixture.Frames.Add(new CapturedFrame(
+                    frame.SampleOffset, frame.SampleCount, frame.SampleJitter, frame.JitterSeed,
+                    Convert.ToBase64String(frame.RayData)));
+                try
+                {
+                    renderer.AddRays(frame);
+                }
+                catch (InvalidDataException ex)
+                {
+                    Console.WriteLine($"Warning: frame {fixture.Frames.Count} not rendered: {ex.Message}");
+                }
             }
         }
 
@@ -97,7 +107,17 @@ internal sealed class CameraCapture(IRustPlus rustPlus)
         return fixture.Frames.Count > 0 ? 0 : 2;
     }
 
-    internal sealed record CapturedFrame(int SampleOffset, string RayDataBase64);
+    internal sealed record CapturedFrame(
+        int SampleOffset,
+        int? SampleCount,
+        float? SampleJitter,
+        uint? JitterSeed,
+        string RayDataBase64);
 
-    internal sealed record CaptureFixture(string CameraId, int Width, int Height, List<CapturedFrame> Frames);
+    internal sealed record CaptureFixture(
+        string CameraId,
+        int Width,
+        int Height,
+        uint? Version,
+        List<CapturedFrame> Frames);
 }

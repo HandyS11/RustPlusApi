@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using RustPlusApi.Data;
 using RustPlusApi.Data.Cameras;
@@ -31,6 +32,27 @@ public class RustPlus(
     ILoggerFactory? loggerFactory = null)
     : RustPlusSocket(connection, options, loggerFactory), IRustPlus
 {
+    /// <summary>
+    /// Camera view version requested on subscribe: ray data and trees. Servers since build 27096015
+    /// refuse anything below 1 with <c>update_app</c>; version 2 (the entities in view) is reserved
+    /// for Rust+ premium subscribers and not surfaced by this library yet.
+    /// </summary>
+    private const uint CameraViewVersion = 1;
+
+    /// <summary>
+    /// Most tree cells remembered per connection: a whole 6.4 km map of the server's 100 m cells, where
+    /// a camera only ever sees the 11 × 11 within 500 m. The cells come from the server, so the cap keeps
+    /// a hostile or buggy one from growing the set (and every re-subscribe) without bound.
+    /// </summary>
+    private const int MaxKnownTreeCells = 4096;
+
+    /// <summary>
+    /// Tree cells (world-grid index → version) the server has sent on this connection. Reported back
+    /// on every camera subscribe so the server does not resend them; it resets its own bookkeeping to
+    /// exactly this list each time. Written by the receive loop, read by subscribe callers.
+    /// </summary>
+    private readonly ConcurrentDictionary<uint, uint> _knownTreeCells = new();
+
     /// <summary>
     /// Occurs when an <c>EntityChanged</c> broadcast is classified as a binary-state smart device
     /// (a smart switch or a smart alarm): the payload carries no container state (no items, no
@@ -216,7 +238,7 @@ public class RustPlus(
         {
             CameraSubscribe = new AppCameraSubscribe
             {
-                CameraId = cameraId
+                CameraId = cameraId, Version = CameraViewVersion, KnownTreeCells = KnownTreeCells()
             }
         };
         return ProcessRequestAsync<CameraInfo?>(
@@ -656,7 +678,36 @@ public class RustPlus(
             return;
         }
 
+        if (broadcast.CameraTrees is not null)
+        {
+            foreach (var cell in broadcast.CameraTrees.Cells)
+            {
+                if (_knownTreeCells.Count >= MaxKnownTreeCells && !_knownTreeCells.ContainsKey(cell.Index))
+                {
+                    // Forgetting is always safe: the server just resends the cells it is not told about.
+                    _knownTreeCells.Clear();
+                }
+
+                _knownTreeCells[cell.Index] = cell.Version;
+            }
+
+            return;
+        }
+
         Logger.LogUnknownBroadcast(broadcast);
+    }
+
+    /// <inheritdoc />
+    private protected override void OnConnecting() => _knownTreeCells.Clear();
+
+    /// <summary>
+    /// The known tree cells in the wire form of <c>AppCameraSubscribe.known_tree_cells</c>:
+    /// <c>index &lt;&lt; 32 | version</c>, or <see langword="null"/> (field omitted) when there are none.
+    /// </summary>
+    private ulong[]? KnownTreeCells()
+    {
+        var cells = _knownTreeCells.ToArray();
+        return cells.Length == 0 ? null : [.. cells.Select(cell => ((ulong)cell.Key << 32) | cell.Value)];
     }
 
     /// <summary>

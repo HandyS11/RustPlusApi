@@ -76,8 +76,8 @@ dotnet run --project samples/RustPlus.ConsoleApp -- /path/to/credentials.json
 Dedicated camera sample built on the **RustPlusApi.Camera** package. Interactive mode opens a
 managed `CameraController` session (keep-alive, device kind detected: static / PTZ / turret /
 drone) with ASCII preview, PNG save, move & look, PTZ zoom, and turret shoot/reload
-(press+release). Render fidelity is validated against real captured frames (golden tests,
-2026-06-12). Uses the same `credentials.json` format as the query app.
+(press+release). Renders the camera protocol of Rust server build 27096015 and later. Uses the
+same `credentials.json` format as the query app.
 
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp

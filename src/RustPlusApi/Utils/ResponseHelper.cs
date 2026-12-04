@@ -66,6 +66,9 @@ public static class ResponseHelper
         "too_many_subscribers" => RustPlusErrorCode.TooManySubscribers,
         "not_enabled" => RustPlusErrorCode.NotEnabled,
         "no_player" => RustPlusErrorCode.NoPlayer,
+        "update_app" => RustPlusErrorCode.UpdateApp,
+        "player_online" => RustPlusErrorCode.PlayerOnline,
+        "invalid_id" => RustPlusErrorCode.InvalidId,
         _ => RustPlusErrorCode.Unknown
     };
 }

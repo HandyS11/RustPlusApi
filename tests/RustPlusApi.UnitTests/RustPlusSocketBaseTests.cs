@@ -5,11 +5,11 @@ using Xunit;
 namespace RustPlusApi.UnitTests;
 
 /// <summary>
-/// The two <see cref="RustPlusSocket"/> members that no test reaches through <see cref="RustPlus"/>,
+/// The <see cref="RustPlusSocket"/> members that no test reaches through <see cref="RustPlus"/>,
 /// because <see cref="RustPlus"/> itself is what hides them: the finalizer arm of the dispose
-/// pattern, and the default <c>ParseNotification</c> extension point that every shipped derived
-/// class overrides. Both need a derived type that does neither, which is what
-/// <see cref="BareSocket"/> is.
+/// pattern, and the default <c>ParseNotification</c> and <c>OnConnecting</c> extension points that
+/// every shipped derived class overrides. They need a derived type that does none of that, which is
+/// what <see cref="BareSocket"/> is.
 /// </summary>
 public sealed class RustPlusSocketBaseTests
 {
@@ -40,13 +40,27 @@ public sealed class RustPlusSocketBaseTests
         Assert.False(socket.IsConnected);
     }
 
-    /// <summary>A <see cref="RustPlusSocket"/> that overrides nothing, exposing the two protected
-    /// members under test. It never connects — both paths are offline by construction.</summary>
+    [Fact]
+    public void OnConnecting_DefaultImplementation_DoesNothing()
+    {
+        using var socket = new BareSocket(AnyConnection());
+
+        // The base hook is a deliberate no-op: a derived class with no per-connection state to reset
+        // must be able to connect without overriding it.
+        socket.InvokeOnConnecting();
+
+        Assert.False(socket.IsConnected);
+    }
+
+    /// <summary>A <see cref="RustPlusSocket"/> that overrides nothing, exposing the protected
+    /// members under test. It never connects — every path is offline by construction.</summary>
     /// <param name="connection">Endpoint and credentials; never dialled.</param>
     private sealed class BareSocket(RustPlusConnection connection) : RustPlusSocket(connection)
     {
         internal void InvokeDispose(bool disposing) => Dispose(disposing);
 
         internal void InvokeParseNotification(AppBroadcast? broadcast) => ParseNotification(broadcast);
+
+        internal void InvokeOnConnecting() => OnConnecting();
     }
 }

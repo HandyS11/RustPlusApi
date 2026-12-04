@@ -225,6 +225,7 @@ public abstract class RustPlusSocket(
 
             var uri = RustPlusEndpoint.GetUri(connection, CompanionBaseUriForTests);
 
+            OnConnecting();
             Connecting?.Invoke(this, EventArgs.Empty);
 
             try
@@ -631,6 +632,12 @@ public abstract class RustPlusSocket(
     /// </summary>
     /// <param name="broadcast">The <see cref="AppBroadcast"/> received from the server.</param>
     protected virtual void ParseNotification(AppBroadcast? broadcast) { }
+
+    /// <summary>
+    /// Called at the start of every connect attempt, before <see cref="Connecting"/> is raised, so a
+    /// derived client can drop state that belongs to the previous connection.
+    /// </summary>
+    private protected virtual void OnConnecting() { }
 
     /// <summary>
     /// Determines whether the specified <see cref="AppMessage"/> response contains an error.

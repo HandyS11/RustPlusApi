@@ -80,14 +80,15 @@ Dedicated camera sample built on the [RustPlusApi.Camera](cameras.md) package. T
 mode prompts for a camera identifier and opens a managed `CameraController` session: live
 ASCII preview, PNG save, movement & mouse look, PTZ zoom, turret shoot/reload
 (press+release) — with the device kind detected and shown (static / PTZ / turret / drone).
-Render fidelity is validated against real captured frames.
+Renders the camera protocol of Rust server build 27096015 and later.
 
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp
 ```
 
-It also has a headless capture mode for generating render fixtures from a live camera (writes
-a JSON frame dump plus the rendered PNG — this is how the golden-test fixtures were made):
+It also has a headless capture mode for recording a live camera: it writes a JSON dump of the
+raw frames (offset, sample count, jitter and ray data per frame) plus the rendered PNG, which
+is what golden-test fixtures are made from:
 
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp -- [credentialsPath] capture <cameraId> <durationSeconds> [outputDir]
