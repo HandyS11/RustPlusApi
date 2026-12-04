@@ -83,13 +83,23 @@ ASCII preview, PNG save, movement & mouse look, PTZ zoom, turret shoot/reload
 (press+release) — with the device kind detected and shown (static / PTZ / turret / drone).
 Renders the camera protocol of Rust server build 27096015 and later.
 
+It asks for the [entity view](cameras.md#the-entity-view-view-version-2-rust-premium) and shows
+the view version the server granted. Without Rust+ premium that is version 1, and the session works
+as before. `v` lists what is in view: the players the latest frame lists and, with the entity view,
+the scene's entities by distance. `o` saves the render and, when something is in view, a second
+PNG with each player boxed and each scene entity marked
+([`CameraProjection`](cameras.md#marking-what-the-camera-sees)).
+
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp
 ```
 
-It also has a headless capture mode for recording a live camera: it writes a JSON dump of the
-raw frames (offset, sample count, jitter and ray data per frame) plus the rendered PNG, which
-is what golden-test fixtures are made from:
+It also has a headless capture mode for recording a live camera. It writes a JSON dump of the
+frames, which is what golden-test fixtures are made from. Each frame carries its offset, sample
+count, jitter, camera pose and the players it lists, plus its ray data. The rendered PNG comes
+with it. When players or entities were in view it also writes `<camera>-marked.png`, and with
+the entity view the views go to `<camera>-views.json`. Player names are replaced with `"Player"`,
+so a capture can be committed as a fixture:
 
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp -- [credentialsPath] capture <cameraId> <durationSeconds> [outputDir]

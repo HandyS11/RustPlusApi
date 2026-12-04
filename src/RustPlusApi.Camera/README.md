@@ -54,6 +54,44 @@ camera.OnKeepAliveFailed += (_, error) => Console.WriteLine($"{error.Code} {erro
 
 Frames accumulate — each `AddRays` fills in more samples, so the image sharpens over time.
 
+### Entities in view
+
+Rust+ premium accounts can ask for view version 2, which streams the entities the camera sees;
+other accounts are granted version 1, so asking is harmless. `CameraProjection` places players and
+entities on the render, to mark them:
+
+```csharp
+var response = await CameraController.SubscribeAsync(rustPlus, "PTZ01",
+    new CameraSubscribeOptions { ViewVersion = CameraViewVersion.Entities });
+await using var camera = response.Data!;
+
+// Every view version: the players a frame lists, relative to the camera.
+camera.OnFrameReceived += (_, frame) =>
+{
+    foreach (var player in frame.Entities)
+    {
+        if (CameraProjection.TryProject(player.Position, frame.VerticalFov,
+                camera.Info.Width, camera.Info.Height, out var x, out var y))
+        {
+            // (x, y): the player's pixel, from the top-left corner.
+        }
+    }
+};
+
+// View version 2: camera.Scene keeps the entities in view, in world space.
+if (camera.HasEntityView)
+{
+    camera.OnViewReceived += (_, view) =>
+    {
+        foreach (var entity in camera.Scene.Entities)
+        {
+            CameraProjection.TryProjectWorld(entity.Position, view,
+                camera.Info.Width, camera.Info.Height, out var x, out var y);
+        }
+    };
+}
+```
+
 > Targets the camera protocol of Rust server build 27096015 and later; older servers send an
 > encoding this version no longer renders. The decoder is pinned by round trips through a port
 > of the server's own encoder. Record live frames with the sample's headless capture mode

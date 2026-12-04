@@ -24,6 +24,9 @@ flowchart LR
     S -- "broadcasts (view version 2)" --> V[OnCameraViewReceived<br/>CameraView]
     C --> D[CameraRenderer.AddRays]
     D --> E["Render() → PNG bytes"]
+    V --> SC["CameraScene.Apply<br/>entities in view"]
+    C -. players .-> P["CameraProjection<br/>markers on the image"]
+    SC -. entities .-> P
     F[SendCameraInputAsync<br/>buttons + mouse deltas] --> S
 ```
 
@@ -215,6 +218,14 @@ every other entity.
 > Prefab ids identify models in the game's own assets, which this library does not ship. Without
 > them you can still list, count, track and place what the camera sees.
 
+`CameraScene` (in `RustPlusApi.Camera`) does the combining for you: feed it every view in arrival
+order with `Apply`. `Entities` returns a copy of the set, `TryGetEntity` looks one up by id, and
+`HasSnapshot` turns true at the first full snapshot; until then the scene holds only what deltas
+have shown. `LatestView` keeps the last view's camera pose and field of view, which
+[`CameraProjection`](#marking-what-the-camera-sees) needs to place the entities on the image. The
+scene is thread-safe, so it can be read while views keep arriving. `CameraController` keeps one for
+you.
+
 ## CameraController
 
 `SubscribeToCameraAsync` alone is not enough for long sessions: the server stops streaming
@@ -302,6 +313,31 @@ turret.OnKeepAliveFailed += (_, error) =>
 Disposing the controller stops the keep-alive and unsubscribes. Create at most one live
 controller per client — the server tracks a single camera subscription per connection.
 
+### The entity view in a session
+
+Pass [`CameraSubscribeOptions`](#the-entity-view-view-version-2-rust-premium) to
+`CameraController.SubscribeAsync`, and every renewal sends them again. `HasEntityView` tells
+whether the server granted view version 2. It is read from `Info`, so it follows each renewal.
+`Scene` holds the entities in view, and each view is applied to it before `OnViewReceived` is
+raised:
+
+```csharp
+var response = await CameraController.SubscribeAsync(rustPlus, "PTZ01", new CameraSubscribeOptions
+{
+    ViewVersion = CameraViewVersion.Entities,
+});
+await using var camera = response.Data!;
+
+if (camera.HasEntityView)
+{
+    camera.OnViewReceived += (_, _) =>
+        Console.WriteLine($"{camera.Scene.Entities.Count} entities in view");
+}
+```
+
+Asking is harmless without Rust+ premium: the server grants version 1, `HasEntityView` stays
+`false`, and the rays stream as usual.
+
 > [!NOTE]
 > Cameras are accessed while the paired player is **disconnected** from the server. If the
 > camera entity itself has been destroyed in game, subscribing fails with
@@ -353,6 +389,51 @@ rustPlus.OnCameraRaysReceived += (_, frame) =>
     }
 };
 ```
+
+### Marking what the camera sees
+
+`CameraProjection` places points on the image, so you can draw over a render: a box around each
+player a ray frame lists, or a marker on each entity of a `CameraScene`. It inverts how the server
+aims each pixel's ray, so a projected point lands on the pixel whose ray hit it.
+
+```csharp
+// A ray frame's players are relative to the camera already: x right, y up, z forward, in metres.
+foreach (var player in frame.Entities)
+{
+    if (CameraProjection.TryProject(player.Position, frame.VerticalFov, info.Width, info.Height,
+            out var x, out var y))
+    {
+        // (x, y) is where the player stands, in pixels from the image's top-left corner.
+    }
+}
+
+// A view's entities are in world space: project them with the view's camera pose.
+var view = camera.Scene.LatestView;
+foreach (var entity in camera.Scene.Entities)
+{
+    if (view is not null &&
+        CameraProjection.TryProjectWorld(entity.Position, view, info.Width, info.Height, out var x, out var y))
+    {
+        // (x, y) is where the entity sits on the image.
+    }
+}
+```
+
+`TryProject` returns `false` for a point level with or behind the camera. A point in front of it
+can still fall outside the image, so clip what you draw. `WorldToCamera` and `CameraToWorld`
+convert between the two frames with a camera's position and rotation. A camera rotation is Euler
+angles in radians, applied the way the game engine applies them: around z, then x, then y.
+
+The projection is checked against live captures. A PTZ camera saw the paired player's sleeping
+character from two headings 40° apart. Turned back into world space with each frame's own pose,
+every frame of both captures puts the player on the same point to within 5 cm. A box projected
+from the player's position and `Size` covers every pixel the player's rays hit.
+
+![PTZ01's render with the sleeping player boxed in yellow](../images/cameras/ptz01-marked.png)
+
+The sample's capture mode made the image above on a live server, from `PTZ01` facing the sleeping
+character. The box is drawn from the frame's `Entities` with `CameraProjection`. It runs off the
+top edge because the head is above the frame.
 
 ### What each device looks like
 
