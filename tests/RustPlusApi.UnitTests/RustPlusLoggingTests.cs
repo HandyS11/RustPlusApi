@@ -43,6 +43,22 @@ public class RustPlusLoggingTests
             e.Level == LogLevel.Warning && e.Message.Contains("Unknown broadcast", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void CameraTreesBroadcast_IsConsumed_NotLoggedAsUnknown()
+    {
+        // Every camera viewer receives tree cells since server build 27096015; they feed the
+        // known-tree-cell bookkeeping and must not raise an "unknown broadcast" warning each time.
+        var factory = new SpyLoggerFactory();
+        using var client = new TestableRustPlus(factory);
+
+        client.InvokeParseNotification(new AppBroadcast
+        {
+            CameraTrees = new AppTreeCells()
+        });
+
+        Assert.DoesNotContain(factory.Logger.Entries, e => e.Level == LogLevel.Warning);
+    }
+
     /// <summary>Exposes the protected ParseNotification so the unknown-broadcast path can be driven.</summary>
     /// <param name="loggerFactory">The logger factory under test.</param>
     private sealed class TestableRustPlus(ILoggerFactory loggerFactory)
