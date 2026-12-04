@@ -21,6 +21,7 @@ RustPlusApi splits this into two layers:
 flowchart LR
     A[SubscribeToCameraAsync id] --> B[CameraInfo<br/>width / height / flags]
     S[(Server)] -- broadcasts --> C[OnCameraRaysReceived<br/>CameraFrame]
+    S -- "broadcasts (view version 2)" --> V[OnCameraViewReceived<br/>CameraView]
     C --> D[CameraRenderer.AddRays]
     D --> E["Render() → PNG bytes"]
     F[SendCameraInputAsync<br/>buttons + mouse deltas] --> S
@@ -54,11 +55,12 @@ await rustPlus.SendCameraInputAsync(CameraButtons.Forward | CameraButtons.FirePr
 await rustPlus.UnsubscribeFromCameraAsync();
 ```
 
-The client subscribes with camera view version 1, the lowest a current server accepts. Since
-build 27096015 the server also streams the trees around the camera, cell by cell (`AppTreeCells`).
-The client tracks which cells it has received and lists them when it re-subscribes, so the server
-only sends what changed. Trees are not exposed by the API yet. Version 2 (the entities in view,
-`AppCameraView`) is limited to Rust+ premium subscribers and is not requested.
+`SubscribeToCameraAsync(cameraId)` asks for camera view version 1 (`CameraViewVersion.Rays`),
+the lowest a current server accepts. Since build 27096015 the server also streams the trees
+around the camera, cell by cell (`AppTreeCells`). The client tracks which cells it has received
+and lists them when it re-subscribes, so the server only sends what changed. Trees are not
+exposed by the API yet. Version 2 adds the entities in view; see
+[The entity view](#the-entity-view-view-version-2-rust-premium).
 
 A camera subscribe can fail with the following codes, listed in the order the server checks
 them. Rows marked *live* were reproduced against a build 27133316 server; the rest come from
@@ -146,6 +148,61 @@ Each `CameraFrame` (delivered via `OnCameraRaysReceived`) contains:
 - `SampleJitter` / `JitterSeed` — how far (in pixels per axis) the server moved each ray within its
   pixel, and the seed of those offsets; `SampleJitter` is `0` when the server has jitter disabled
   (`null` if not reported).
+
+## The entity view (view version 2, Rust+ premium)
+
+Version 2 streams, next to the ray frames, what the camera sees as entities: one `CameraView` per
+render (about 20 a second) through `OnCameraViewReceived`. Each entity carries its prefab id, world
+position and rotation, and the state that changes how it looks. That covers building grades and
+skins, open/on flags, a turret's aim, crop growth, and for players their pose, clothing, body
+parts and what they hold. This is what lets a client draw a scene with real models instead of
+coloured rays.
+
+Ask for it with `CameraSubscribeOptions`:
+
+```csharp
+var response = await rustPlus.SubscribeToCameraAsync("CAM01", new CameraSubscribeOptions
+{
+    ViewVersion = CameraViewVersion.Entities,
+    SkipRays = false,   // true: stop the ray stream once version 2 is granted
+});
+
+if (response.Data?.Version >= (uint)CameraViewVersion.Entities)
+{
+    rustPlus.OnCameraViewReceived += (_, view) =>
+    {
+        // view.IsFullSnapshot, view.Entities, view.RemovedEntityIds, view.CameraPosition, …
+    };
+}
+```
+
+> [!IMPORTANT]
+> Version 2 is for **Rust+ premium** subscribers. The server checks the paired Steam account with
+> Facepunch (`api.facepunch.com/api/public/premiumpass/verify`) and, for any other account,
+> **silently grants version 1**: the subscribe succeeds and rays keep streaming, even with
+> `SkipRays`. Always read `CameraInfo.Version`. Seen live on 2026-12-04: a non-premium account
+> asking for version 2, with and without `SkipRays`, was granted version 1 and kept receiving
+> rays only.
+
+How the views combine:
+
+- Most views are **deltas**. `Entities` lists only the entities that appeared or changed, and
+  `RemovedEntityIds` the ones that left.
+- A view with `IsFullSnapshot` lists **every** entity in view. The server sends one when the
+  client starts viewing and then every 10 seconds, so a client that missed deltas catches up.
+  Replace your whole set with it.
+- An entity stays in view for about 2 seconds after the camera's rays last hit it. Players count
+  only within 30 m, and trees never do: they still arrive cell by cell.
+- Entity ids are obscured with a key the server picks each time the camera starts rendering. They
+  are stable while you watch, but do not match them against other requests.
+
+Units differ from the ray frames: `CameraView.CameraRotation` is in radians, but each entity's
+`Rotation` is in **degrees**. An entity's `Scale`, `FruitScale` and `Health` default to `1`. The
+server leaves fields out when they hold their default, and the mapper restores it.
+
+> [!NOTE]
+> Prefab ids identify models in the game's own assets, which this library does not ship. Without
+> them you can still list, count, track and place what the camera sees.
 
 ## CameraController
 

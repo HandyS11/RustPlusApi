@@ -241,6 +241,30 @@ public class RustPlusParseNotificationTests
     }
 
     [Fact]
+    public void CameraView_WithSubscriber_RaisesOnCameraViewReceived()
+    {
+        using var sut = new TestRustPlus();
+        RustPlusApi.Data.Events.CameraViewEventArg? captured = null;
+        sut.OnCameraViewReceived += (_, e) => captured = e;
+
+        sut.Feed(MockServer.MockResponses.CameraViewBroadcast());
+
+        Assert.NotNull(captured);
+        Assert.True(captured.IsFullSnapshot);
+        Assert.Equal(2, captured.Entities.Count);
+    }
+
+    [Fact]
+    public void CameraView_NoSubscriber_DoesNotThrow()
+    {
+        using var sut = new TestRustPlus();
+        // OnCameraViewReceived intentionally NOT subscribed
+
+        var ex = Record.Exception(() => sut.Feed(MockServer.MockResponses.CameraViewBroadcast()));
+        Assert.Null(ex);
+    }
+
+    [Fact]
     public void EntityChanged_WithRawSubscriber_InvokesOnEntityChanged()
     {
         using var sut = new TestRustPlus();

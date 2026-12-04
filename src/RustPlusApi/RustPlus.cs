@@ -33,13 +33,6 @@ public class RustPlus(
     : RustPlusSocket(connection, options, loggerFactory), IRustPlus
 {
     /// <summary>
-    /// Camera view version requested on subscribe: ray data and trees. Servers since build 27096015
-    /// refuse anything below 1 with <c>update_app</c>; version 2 (the entities in view) is reserved
-    /// for Rust+ premium subscribers and not surfaced by this library yet.
-    /// </summary>
-    private const uint CameraViewVersion = 1;
-
-    /// <summary>
     /// Most tree cells remembered per connection: a whole 6.4 km map of the server's 100 m cells, where
     /// a camera only ever sees the 11 × 11 within 500 m. The cells come from the server, so the cap keeps
     /// a hostile or buggy one from growing the set (and every re-subscribe) without bound.
@@ -95,6 +88,14 @@ public class RustPlus(
     /// Occurs when a camera frame is received for the subscribed camera, providing a <see cref="CameraRaysEventArg"/>.
     /// </summary>
     public event EventHandler<CameraRaysEventArg>? OnCameraRaysReceived;
+
+    /// <summary>
+    /// Occurs when the entities in the subscribed camera's view are received, providing a
+    /// <see cref="CameraViewEventArg"/>. Only raised for a subscription the server granted
+    /// <see cref="CameraViewVersion.Entities"/> (Rust+ premium); see <see cref="CameraView"/> for how
+    /// snapshots and deltas combine.
+    /// </summary>
+    public event EventHandler<CameraViewEventArg>? OnCameraViewReceived;
 
     /// <summary>
     /// Occurs for every <c>EntityChanged</c> broadcast, before any device-type heuristic, with the
@@ -226,19 +227,47 @@ public class RustPlus(
     }
 
     /// <summary>
-    /// Subscribes to a camera asynchronously, starting the <see cref="OnCameraRaysReceived"/> stream.
+    /// Subscribes to a camera asynchronously with view version <see cref="CameraViewVersion.Rays"/>,
+    /// starting the <see cref="OnCameraRaysReceived"/> stream.
     /// </summary>
     /// <param name="cameraId">The identifier of the camera/CCTV entity to subscribe to.</param>
     /// <returns>A <see cref="Task{TResult}"/> representing the asynchronous operation. The task result contains a <see cref="Response{T}"/> with the camera information.</returns>
     /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
     public Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
+        CancellationToken cancellationToken = default) =>
+        SubscribeToCameraAsync(cameraId, new CameraSubscribeOptions(), cancellationToken);
+
+    /// <summary>
+    /// Subscribes to a camera asynchronously with the given options, starting the
+    /// <see cref="OnCameraRaysReceived"/> stream and, when the server grants
+    /// <see cref="CameraViewVersion.Entities"/>, the <see cref="OnCameraViewReceived"/> stream.
+    /// </summary>
+    /// <param name="cameraId">The identifier of the camera/CCTV entity to subscribe to.</param>
+    /// <param name="options">The view version to ask for and whether to skip the ray stream.</param>
+    /// <returns>A <see cref="Task{TResult}"/> representing the asynchronous operation. The task result
+    /// contains a <see cref="Response{T}"/> with the camera information; its
+    /// <see cref="CameraInfo.Version"/> is the view version the server granted.</returns>
+    /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    public Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
+        CameraSubscribeOptions options,
         CancellationToken cancellationToken = default)
     {
+#pragma warning disable CA1510 // ArgumentNullException.ThrowIfNull is not available on netstandard2.0
+        if (options is null)
+        {
+            throw new ArgumentNullException(nameof(options));
+        }
+#pragma warning restore CA1510
+
         var request = new AppRequest
         {
             CameraSubscribe = new AppCameraSubscribe
             {
-                CameraId = cameraId, Version = CameraViewVersion, KnownTreeCells = KnownTreeCells()
+                CameraId = cameraId,
+                Version = (uint)options.ViewVersion,
+                KnownTreeCells = KnownTreeCells(),
+                SkipRays = options.SkipRays
             }
         };
         return ProcessRequestAsync<CameraInfo?>(
@@ -675,6 +704,12 @@ public class RustPlus(
         if (broadcast.CameraRays is not null)
         {
             OnCameraRaysReceived?.Invoke(this, broadcast.CameraRays.ToCameraRaysEvent());
+            return;
+        }
+
+        if (broadcast.CameraView is not null)
+        {
+            OnCameraViewReceived?.Invoke(this, broadcast.CameraView.ToCameraViewEvent());
             return;
         }
 

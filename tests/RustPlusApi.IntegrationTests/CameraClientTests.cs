@@ -96,6 +96,115 @@ public class CameraClientTests
     }
 
     [Fact]
+    public async Task SubscribeToCameraAsync_DefaultOverload_KeepsTheRayStream()
+    {
+        var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
+        await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
+        server.Start();
+        await using var client =
+            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
+        await client.ConnectAsync().WaitAsync(Timeout);
+
+        await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
+
+        Assert.False(Assert.Single(subscribes).SkipRays);
+    }
+
+    [Theory]
+    [InlineData(CameraViewVersion.Rays, false)]
+    [InlineData(CameraViewVersion.Entities, false)]
+    [InlineData(CameraViewVersion.Entities, true)]
+    public async Task SubscribeToCameraAsync_WithOptions_RequestsTheViewVersionAndRayChoice(
+        CameraViewVersion version,
+        bool skipRays)
+    {
+        var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
+        await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
+        server.Start();
+        await using var client =
+            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
+        await client.ConnectAsync().WaitAsync(Timeout);
+
+        var response = await client.SubscribeToCameraAsync("CAM01", new CameraSubscribeOptions
+        {
+            ViewVersion = version, SkipRays = skipRays
+        }).WaitAsync(Timeout);
+
+        Assert.True(response.IsSuccess);
+        var subscribe = Assert.Single(subscribes);
+        Assert.Equal("CAM01", subscribe.CameraId);
+        Assert.Equal((uint)version, subscribe.Version);
+        Assert.Equal(skipRays, subscribe.SkipRays);
+    }
+
+    [Fact]
+    public async Task SubscribeToCameraAsync_EntitiesRequested_ReportsTheGrantedVersion()
+    {
+        // A server without Rust+ premium for the account grants version 1 even when 2 was asked for.
+        await using var server = new MockRustPlusServer(request =>
+        {
+            var reply = MockResponses.Default(request);
+            if (request.CameraSubscribe is not null)
+            {
+                reply.Response.CameraSubscribeInfo.Version = 1;
+            }
+
+            return reply;
+        });
+        server.Start();
+        await using var client =
+            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
+        await client.ConnectAsync().WaitAsync(Timeout);
+
+        var response = await client.SubscribeToCameraAsync("CAM01", new CameraSubscribeOptions
+        {
+            ViewVersion = CameraViewVersion.Entities
+        }).WaitAsync(Timeout);
+
+        Assert.Equal(1u, response.Data!.Version);
+    }
+
+    [Fact]
+    public async Task SubscribeToCameraAsync_NullOptions_Throws()
+    {
+        await using var client =
+            new RustPlus(new DirectConnection(MockRustPlusServer.Host, 1, PlayerId, PlayerToken));
+
+        var ex = await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            client.SubscribeToCameraAsync("CAM01", null!));
+        Assert.Equal("options", ex.ParamName);
+    }
+
+    [Fact]
+    public async Task CameraViewBroadcast_RaisesOnCameraViewReceived()
+    {
+        await using var server = new MockRustPlusServer();
+        server.Start();
+        await using var client =
+            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
+
+        var received = new TaskCompletionSource<CameraViewEventArg>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        client.OnCameraViewReceived += (_, e) => received.TrySetResult(e);
+
+        await client.ConnectAsync().WaitAsync(Timeout);
+        await client.SubscribeToCameraAsync("CAM01", new CameraSubscribeOptions
+        {
+            ViewVersion = CameraViewVersion.Entities
+        }).WaitAsync(Timeout);
+        await server.BroadcastAsync(MockResponses.CameraViewBroadcast());
+
+        var view = await received.Task.WaitAsync(Timeout);
+
+        Assert.True(view.IsFullSnapshot);
+        Assert.Equal(13.5f, view.Hour);
+        Assert.Equal("Survivor", view.Entities[0].Name);
+        Assert.Equal(CameraViewPlayerPose.Ducked, view.Entities[0].Player!.Pose);
+        Assert.Equal(2, view.Entities[1].Grade);
+        Assert.Equal([77UL], view.RemovedEntityIds);
+    }
+
+    [Fact]
     public async Task SubscribeToCameraAsync_AfterTreeCells_SendsThemAsKnown()
     {
         var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
