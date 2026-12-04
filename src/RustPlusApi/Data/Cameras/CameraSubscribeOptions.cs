@@ -5,7 +5,7 @@ public sealed record CameraSubscribeOptions
 {
     /// <summary>
     /// The newest camera view to ask for; <see cref="CameraViewVersion.Rays"/> by default. Asking for
-    /// <see cref="CameraViewVersion.Entities"/> is never refused: an account without Rust+ premium is
+    /// <see cref="CameraViewVersion.Entities"/> is never refused: an account without Rust premium is
     /// granted <see cref="CameraViewVersion.Rays"/> instead, so read <see cref="CameraInfo.Version"/>
     /// to learn what the server will stream.
     /// </summary>

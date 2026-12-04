@@ -92,7 +92,7 @@ public class RustPlus(
     /// <summary>
     /// Occurs when the entities in the subscribed camera's view are received, providing a
     /// <see cref="CameraViewEventArg"/>. Only raised for a subscription the server granted
-    /// <see cref="CameraViewVersion.Entities"/> (Rust+ premium); see <see cref="CameraView"/> for how
+    /// <see cref="CameraViewVersion.Entities"/> (Rust premium); see <see cref="CameraView"/> for how
     /// snapshots and deltas combine.
     /// </summary>
     public event EventHandler<CameraViewEventArg>? OnCameraViewReceived;

@@ -44,7 +44,7 @@ public interface IRustPlus : IRustPlusSocket
     event EventHandler<CameraRaysEventArg>? OnCameraRaysReceived;
 
     /// <summary>Raised when the entities in the subscribed camera's view are received: only for a
-    /// subscription granted <see cref="CameraViewVersion.Entities"/> (Rust+ premium).</summary>
+    /// subscription granted <see cref="CameraViewVersion.Entities"/> (Rust premium).</summary>
     event EventHandler<CameraViewEventArg>? OnCameraViewReceived;
 
     /// <summary>Checks whether the player is subscribed to push notifications from a smart alarm.</summary>

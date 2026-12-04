@@ -206,6 +206,26 @@ camera was seen returning `no_player`.)
 **Fix:** for `not_found`, rebuild the camera/turret/drone in game and set the identifier again
 on the computer station. For `no_player`, make sure the paired player still has a character on
 the server. Cameras are watched while the paired player is *disconnected* from the server.
+A character killed while its player is offline is removed, which also gives `no_player` until the
+player joins, respawns and leaves again.
+
+## The camera's entity view is never granted
+
+**Symptom:** subscribing with `ViewVersion = CameraViewVersion.Entities` succeeds, but
+`CameraInfo.Version` is `1`, `OnCameraViewReceived` never fires, and rays keep streaming even with
+`SkipRays`.
+
+**Cause:** the server grants version 2 only to a paired Steam account with Rust premium (the
+Premium Pass). It asks Facepunch, and if the answer is no, it quietly grants version 1 instead of
+returning an error. The "verified" account status that premium servers require is something else
+and does not unlock the entity view. The server can also withhold version 2 itself: its
+`camerarenderer.version` setting is below 2, or it cannot reach `api.facepunch.com`. In that case
+its log shows `Couldn't check the premium subscription of …`.
+
+**Fix:** make sure the Premium Pass is on the Steam account the server is paired with: the
+`playerId` in your credentials. The server remembers the answer for five minutes, so subscribe
+again after a fresh purchase. If it still says version 1, check `camerarenderer.version` in the
+server console and the server's outbound access to Facepunch.
 
 ## `ErrorOccurred` fires with `TimeoutException` after ~12 minutes
 

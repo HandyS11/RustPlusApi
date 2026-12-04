@@ -12,7 +12,7 @@ public enum CameraViewVersion
     Rays = 1,
 
     /// <summary>Ray data and trees plus the entities in view: the <c>OnCameraViewReceived</c> stream.
-    /// Rust+ premium only. The server checks the paired Steam account with Facepunch and silently
+    /// Rust premium only. The server checks the paired Steam account with Facepunch and silently
     /// grants <see cref="Rays"/> to anyone else.</summary>
     Entities = 2,
 }

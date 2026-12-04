@@ -88,7 +88,7 @@ the decompiled server:
 | `NearPlane` | `float` | Near clip-plane distance. |
 | `FarPlane` | `float` | Far clip-plane distance (maximum ray-cast range). |
 | `ControlFlags` | `CameraControlFlags` | Bitmask of inputs the camera accepts. |
-| `Version` | `uint?` | Camera view version the server granted: `1` for ray data and trees, `2` for those plus the entities in view (Rust+ premium subscribers only). `null` if the server is too old to report it. |
+| `Version` | `uint?` | Camera view version the server granted: `1` for ray data and trees, `2` for those plus the entities in view (Rust premium subscribers only). `null` if the server is too old to report it. |
 
 ### `CameraControlFlags` values
 
@@ -149,7 +149,7 @@ Each `CameraFrame` (delivered via `OnCameraRaysReceived`) contains:
   pixel, and the seed of those offsets; `SampleJitter` is `0` when the server has jitter disabled
   (`null` if not reported).
 
-## The entity view (view version 2, Rust+ premium)
+## The entity view (view version 2, Rust premium)
 
 Version 2 streams, next to the ray frames, what the camera sees as entities: one `CameraView` per
 render (about 20 a second) through `OnCameraViewReceived`. Each entity carries its prefab id, world
@@ -177,12 +177,21 @@ if (response.Data?.Version >= (uint)CameraViewVersion.Entities)
 ```
 
 > [!IMPORTANT]
-> Version 2 is for **Rust+ premium** subscribers. The server checks the paired Steam account with
-> Facepunch (`api.facepunch.com/api/public/premiumpass/verify`) and, for any other account,
-> **silently grants version 1**: the subscribe succeeds and rays keep streaming, even with
-> `SkipRays`. Always read `CameraInfo.Version`. Seen live on 2026-12-04: a non-premium account
-> asking for version 2, with and without `SkipRays`, was granted version 1 and kept receiving
-> rays only.
+> Version 2 is for **Rust premium** subscribers. The server checks the paired Steam account's
+> Premium Pass with Facepunch (`api.facepunch.com/api/public/premiumpass/verify`, cached for five
+> minutes) and, for any other account, **silently grants version 1**: the subscribe succeeds and
+> rays keep streaming, even with `SkipRays`. Always read `CameraInfo.Version`.
+>
+> This is not the "verified" account status that premium servers require (`server.verified`), and
+> no server setting grants version 2. A server can only withhold it: when its
+> `camerarenderer.version` is set below 2 (2 is the default), or when it cannot reach Facepunch to
+> check.
+>
+> Seen live on a build 27133316 server. On 2026-12-04, an account without the Premium Pass asked for
+> version 2, with and without `SkipRays`, and was granted version 1 with rays only. On 2026-12-05,
+> the same account with the Premium Pass was granted version 2 on all six device types (CCTV, PTZ,
+> both turrets, both drones). It received a view with every render, about 17 a second, and with
+> `SkipRays` no rays at all.
 
 How the views combine:
 
@@ -198,7 +207,9 @@ How the views combine:
 
 Units differ from the ray frames: `CameraView.CameraRotation` is in radians, but each entity's
 `Rotation` is in **degrees**. An entity's `Scale`, `FruitScale` and `Health` default to `1`. The
-server leaves fields out when they hold their default, and the mapper restores it.
+server leaves fields out when they hold their default, and the mapper restores it. `Name` is
+`null` for anything but a player within 10 m of the camera: the server sends an empty name for
+every other entity.
 
 > [!NOTE]
 > Prefab ids identify models in the game's own assets, which this library does not ship. Without

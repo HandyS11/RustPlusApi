@@ -2,7 +2,7 @@ namespace RustPlusApi.Data.Cameras;
 
 /// <summary>
 /// The entities a camera sees (mapped from the <c>AppCameraView</c> broadcast), streamed alongside the
-/// ray frames when the server grants <see cref="CameraViewVersion.Entities"/> (Rust+ premium). The
+/// ray frames when the server grants <see cref="CameraViewVersion.Entities"/> (Rust premium). The
 /// server sends one per render, about 20 a second.
 /// </summary>
 /// <remarks>

@@ -140,7 +140,7 @@ public class CameraClientTests
     [Fact]
     public async Task SubscribeToCameraAsync_EntitiesRequested_ReportsTheGrantedVersion()
     {
-        // A server without Rust+ premium for the account grants version 1 even when 2 was asked for.
+        // A server without Rust premium for the account grants version 1 even when 2 was asked for.
         await using var server = new MockRustPlusServer(request =>
         {
             var reply = MockResponses.Default(request);
