@@ -14,6 +14,18 @@ namespace RustPlusApi.MockServer;
 /// </summary>
 public sealed class MockRustPlusServer : IAsyncDisposable
 {
+    /// <summary>How long a broadcast waits for a client that is still connecting.</summary>
+    private static readonly TimeSpan ClientWait = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Completes when the first client's socket is registered. The client's <c>ConnectAsync</c> returns
+    /// as soon as its side of the handshake is done, which can be just before this server's accept loop
+    /// hands the socket over, so a broadcast sent straight after connecting waits for this instead of
+    /// failing.
+    /// </summary>
+    private readonly TaskCompletionSource<bool> _clientConnected =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private readonly CancellationTokenSource _cts = new();
     private readonly HttpListener _listener = new();
     private readonly Func<AppRequest, AppMessage?> _responder;
@@ -90,26 +102,25 @@ public sealed class MockRustPlusServer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Pushes a broadcast to the connected client. Throws if no client is connected.
+    /// Pushes a broadcast to the connected client, first waiting (up to <see cref="ClientWait"/>) for a
+    /// client that has connected but is not registered yet.
     /// </summary>
     /// <param name="broadcast">The broadcast payload to push.</param>
-    /// <exception cref="InvalidOperationException">Thrown when no client is connected.</exception>
-    public Task BroadcastAsync(AppBroadcast broadcast)
+    /// <exception cref="InvalidOperationException">Thrown when no client connects in time.</exception>
+    public async Task BroadcastAsync(AppBroadcast broadcast)
     {
-        var socket = _activeSocket
-                     ?? throw new InvalidOperationException("No client is connected to the mock server.");
-        return SendAsync(socket, MockResponses.Broadcast(broadcast), _cts.Token);
+        var socket = await ConnectedSocketAsync();
+        await SendAsync(socket, MockResponses.Broadcast(broadcast), _cts.Token);
     }
 
     /// <summary>Pushes raw bytes to the connected client as one binary message, bypassing protobuf
-    /// serialization, so a test can send a payload larger than any real message. Throws if no
-    /// client is connected.</summary>
+    /// serialization, so a test can send a payload larger than any real message. Waits like
+    /// <see cref="BroadcastAsync"/> for a client that is not registered yet.</summary>
     /// <param name="payload">The exact bytes to send as a single binary WebSocket message.</param>
-    /// <exception cref="InvalidOperationException">Thrown when no client is connected.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no client connects in time.</exception>
     public async Task BroadcastRawAsync(byte[] payload)
     {
-        var socket = _activeSocket
-                     ?? throw new InvalidOperationException("No client is connected to the mock server.");
+        var socket = await ConnectedSocketAsync();
         await _sendLock.WaitAsync(_cts.Token);
         try
         {
@@ -123,6 +134,27 @@ public sealed class MockRustPlusServer : IAsyncDisposable
         {
             _sendLock.Release();
         }
+    }
+
+    /// <summary>The registered client socket, waiting up to <see cref="ClientWait"/> for the first one.</summary>
+    /// <exception cref="InvalidOperationException">Thrown when no client connects in time.</exception>
+    private async Task<WebSocket> ConnectedSocketAsync()
+    {
+        if (_activeSocket is { } socket)
+        {
+            return socket;
+        }
+
+        try
+        {
+            await _clientConnected.Task.WaitAsync(ClientWait, _cts.Token);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new InvalidOperationException("No client is connected to the mock server.", ex);
+        }
+
+        return _activeSocket!;
     }
 
     private async Task AcceptLoopAsync(CancellationToken ct)
@@ -167,6 +199,7 @@ public sealed class MockRustPlusServer : IAsyncDisposable
     private async Task HandleClientAsync(WebSocket socket, CancellationToken ct)
     {
         _activeSocket = socket;
+        _clientConnected.TrySetResult(true);
         var buffer = new byte[8192];
 
         while (socket.State == WebSocketState.Open && !ct.IsCancellationRequested)
