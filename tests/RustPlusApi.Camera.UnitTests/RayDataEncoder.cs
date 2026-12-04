@@ -4,7 +4,8 @@ namespace RustPlusApi.Camera.UnitTests;
 /// Test-only port of the Rust server's camera ray encoder (<c>CompanionServer.Cameras.RaycastOutputRangeCodeJob</c>,
 /// build 27096015), kept as close to the decompiled original as C# allows so that round trips through
 /// <see cref="RayDataDecoder"/> pin the decoder against the server's own algorithm rather than against
-/// itself. The live-captured golden fixtures cover the case where both ports share a misreading.
+/// itself. A misreading shared by both ports is beyond these tests; only frames captured from a live
+/// server can catch it.
 /// </summary>
 internal static class RayDataEncoder
 {
@@ -31,6 +32,28 @@ internal static class RayDataEncoder
     /// <param name="material">Material index, 0–255.</param>
     public static int Pack(int distance, int alignment, int material) =>
         (distance << 16) | (alignment << 8) | material;
+
+    /// <summary>
+    /// The rays the server casts for one frame: sample <c>j</c> looks at the pixel at cycle index
+    /// <c>offset + j</c> (wrapping), and padding positions are zero-length rays, which hit nothing and
+    /// so come back as sky (<c>RaycastRaySetupJob</c>).
+    /// </summary>
+    /// <param name="pattern">The camera's sampling pattern.</param>
+    /// <param name="width">The camera width.</param>
+    /// <param name="offset">The frame's first cycle index, in <c>[0, pattern.CycleLength)</c>.</param>
+    /// <param name="count">The frame's sample count.</param>
+    /// <param name="rayAt">The scene: the packed ray seen at pixel (x, y), y counted from the bottom.</param>
+    public static int[] Sample(SamplePattern pattern, int width, int offset, int count, Func<int, int, int> rayAt)
+    {
+        var rays = new int[count];
+        for (var j = 0; j < count; j++)
+        {
+            var pixel = pattern.PixelAt((offset + j) % pattern.CycleLength);
+            rays[j] = pixel < 0 ? Sky : rayAt(pixel % width, pixel / width);
+        }
+
+        return rays;
+    }
 
     /// <summary>
     /// Encodes <paramref name="rays"/>, the samples of one frame starting at cycle index

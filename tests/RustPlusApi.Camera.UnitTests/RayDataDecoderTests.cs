@@ -38,7 +38,7 @@ public class RayDataDecoderTests
     public void Decode_RoundTripsTheServerEncoding(string scene, int width, int height, int count, int offset)
     {
         var pattern = new SamplePattern(width, height);
-        var rays = Frame(pattern, width, offset, count, SceneRay(scene));
+        var rays = Sample(pattern, width, offset, count, SceneRay(scene));
 
         var decoded = RayDataDecoder.Decode(Encode(rays, offset, pattern), count, offset, pattern);
 
@@ -50,7 +50,7 @@ public class RayDataDecoderTests
     {
         var pattern = new SamplePattern(160, 90);
         var offset = pattern.CycleLength - 5;
-        var rays = Frame(pattern, 160, offset, 40, SceneRay("steep"));
+        var rays = Sample(pattern, 160, offset, 40, SceneRay("steep"));
         var encoded = Encode(rays, offset, pattern);
         Assert.Equal(0, encoded[0]); // range coded, so the neighbour rules really wrap
 
@@ -62,7 +62,7 @@ public class RayDataDecoderTests
     {
         // Guards the round trips above: they must exercise the range coder, not only stored mode.
         var pattern = new SamplePattern(160, 90);
-        var rays = Frame(pattern, 160, 0, 3000, SceneRay("regions"));
+        var rays = Sample(pattern, 160, 0, 3000, SceneRay("regions"));
 
         var encoded = Encode(rays, 0, pattern);
 
@@ -75,7 +75,7 @@ public class RayDataDecoderTests
     {
         // Escape rays cost 24 raw bits plus their class, so range coding never beats 3 bytes per ray.
         var pattern = new SamplePattern(160, 90);
-        var rays = Frame(pattern, 160, 0, 3000, SceneRay("escape"));
+        var rays = Sample(pattern, 160, 0, 3000, SceneRay("escape"));
 
         var encoded = Encode(rays, 0, pattern);
 
@@ -124,7 +124,7 @@ public class RayDataDecoderTests
     {
         // The range coder does not encode its own length: without the count it cannot know where to stop.
         var pattern = new SamplePattern(160, 90);
-        var encoded = Encode(Frame(pattern, 160, 0, 3000, SceneRay("gradients")), 0, pattern);
+        var encoded = Encode(Sample(pattern, 160, 0, 3000, SceneRay("gradients")), 0, pattern);
         Assert.Equal(0, encoded[0]);
 
         AssertInvalid("SampleCount", encoded, null, pattern);
@@ -144,7 +144,7 @@ public class RayDataDecoderTests
     public void Decode_TruncatedRangeCodedData_Throws()
     {
         var pattern = new SamplePattern(160, 90);
-        var encoded = Encode(Frame(pattern, 160, 0, 3000, SceneRay("gradients")), 0, pattern);
+        var encoded = Encode(Sample(pattern, 160, 0, 3000, SceneRay("gradients")), 0, pattern);
         Assert.Equal(0, encoded[0]);
 
         AssertInvalid("ends", encoded[..^1], 3000, pattern);
@@ -240,27 +240,6 @@ public class RayDataDecoderTests
         var ex = Assert.Throws<InvalidDataException>(() =>
             RayDataDecoder.Decode(data, count, 0, pattern ?? new SamplePattern(8, 10)));
         Assert.Contains(messagePart, ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    /// The rays a frame would carry: sample <c>j</c> looks at the pixel at cycle index
-    /// <c>offset + j</c>; padding positions are zero-length rays, which the server encodes as sky.
-    /// </summary>
-    /// <param name="pattern">The camera's sampling pattern.</param>
-    /// <param name="width">The camera width.</param>
-    /// <param name="offset">The frame's first cycle index.</param>
-    /// <param name="count">The frame's sample count.</param>
-    /// <param name="rayAt">The scene: the ray seen at pixel (x, y).</param>
-    private static int[] Frame(SamplePattern pattern, int width, int offset, int count, Func<int, int, int> rayAt)
-    {
-        var rays = new int[count];
-        for (var j = 0; j < count; j++)
-        {
-            var pixel = pattern.PixelAt((offset + j) % pattern.CycleLength);
-            rays[j] = pixel < 0 ? Sky : rayAt(pixel % width, pixel / width);
-        }
-
-        return rays;
     }
 
     private static Func<int, int, int> SceneRay(string scene) => scene switch
