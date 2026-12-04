@@ -231,9 +231,7 @@ public class RustPlus(
         {
             CameraSubscribe = new AppCameraSubscribe
             {
-                CameraId = cameraId,
-                Version = CameraViewVersion,
-                KnownTreeCells = KnownTreeCells()
+                CameraId = cameraId, Version = CameraViewVersion, KnownTreeCells = KnownTreeCells()
             }
         };
         return ProcessRequestAsync<CameraInfo?>(

@@ -61,17 +61,18 @@ internal static class RayDataDecoder
         switch (rayData[0])
         {
             case StoredMode:
-            {
-                var count = CheckCount(sampleCount ?? ((rayData.Length - 1) / 3), pattern);
-                return DecodeStored(rayData, count);
-            }
+                {
+                    var count = CheckCount(sampleCount ?? ((rayData.Length - 1) / 3), pattern);
+                    return DecodeStored(rayData, count);
+                }
             case RangeCodedMode:
-            {
-                var count = CheckCount(
-                    sampleCount ?? throw new InvalidDataException("Range-coded ray data needs the frame's SampleCount."),
-                    pattern);
-                return DecodeRangeCoded(rayData, count, sampleOffset, pattern);
-            }
+                {
+                    var count = CheckCount(
+                        sampleCount ??
+                        throw new InvalidDataException("Range-coded ray data needs the frame's SampleCount."),
+                        pattern);
+                    return DecodeRangeCoded(rayData, count, sampleOffset, pattern);
+                }
             default:
                 throw new InvalidDataException($"Unknown ray data mode {rayData[0]}.");
         }
@@ -85,9 +86,11 @@ internal static class RayDataDecoder
 
     private static int[] DecodeStored(byte[] data, int count)
     {
-        if (data.Length < 1 + (3 * count))
+        // The server writes exactly the mode byte plus 3 bytes per ray; any other length is not its output.
+        if (data.Length != 1 + (3 * count))
         {
-            throw new InvalidDataException("Stored ray data is shorter than its sample count.");
+            throw new InvalidDataException(
+                $"Stored ray data is {data.Length} bytes, but a sample count of {count} needs {1 + (3 * count)}.");
         }
 
         var rays = new int[count];
@@ -223,7 +226,13 @@ internal static class RayDataDecoder
     /// <param name="fromUp">Whether the upper neighbour has the same class.</param>
     /// <param name="leftBucket">2 when a left neighbour exists, else 3 (the server's context bucket).</param>
     private static (int Predicted, int Activity) PredictDistance(
-        int[] rays, int left, int up, int rayClass, bool fromLeft, bool fromUp, int leftBucket)
+        int[] rays,
+        int left,
+        int up,
+        int rayClass,
+        bool fromLeft,
+        bool fromUp,
+        int leftBucket)
     {
         if (fromLeft && fromUp)
         {
@@ -310,8 +319,10 @@ internal static class RayDataDecoder
         private readonly byte[] _data;
         private readonly ushort[] _probabilities = new ushort[ProbabilityCount];
         private uint _code;
+
         /// <summary>Next byte to read. Byte 0 is the mode byte, which is also the coder's first output byte.</summary>
         private int _position = 1;
+
         private uint _range = uint.MaxValue;
 
         public RangeDecoder(byte[] data)

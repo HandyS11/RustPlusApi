@@ -10,9 +10,15 @@ namespace RustPlusApi.Camera.UnitTests;
 /// </summary>
 public class RayDataDecoderTests
 {
+    // ── helpers ───────────────────────────────────────────────────────────────
+
+    /// <summary>The class tree context of a frame's first sample: no left (10) and no upper (10) neighbour.</summary>
+    private const int FirstClassContexts = 363 + (((10 * 11) + 10) * 16);
+
     private static readonly (int Width, int Height)[] Sizes = [(160, 90), (320, 180), (7, 6), (8, 10)];
 
-    private static readonly string[] Scenes = ["flat", "sky", "slope", "gradients", "escape", "regions", "steep", "noise"];
+    private static readonly string[] Scenes =
+        ["flat", "sky", "slope", "steps", "rough", "gradients", "escape", "regions", "steep", "noise"];
 
     public static TheoryData<string, int, int, int, int> RoundTrips()
     {
@@ -96,7 +102,10 @@ public class RayDataDecoderTests
     [Fact]
     public void Decode_StoredModeWithoutSampleCount_TakesTheCountFromTheLength()
     {
-        var rays = new[] { Pack(1, 2, 3), Sky, Pack(1023, 63, 255) };
+        var rays = new[]
+        {
+            Pack(1, 2, 3), Sky, Pack(1023, 63, 255)
+        };
 
         var decoded = RayDataDecoder.Decode(EncodeStored(rays), null, 0, new SamplePattern(8, 10));
 
@@ -134,11 +143,18 @@ public class RayDataDecoderTests
     [InlineData(-1)]
     [InlineData(81)] // the 8×10 cycle is 80 long
     public void Decode_SampleCountOutsideTheCycle_Throws(int count) =>
-        AssertInvalid("Sample count", [1], count);
+        AssertInvalid($"Sample count {count} is outside 0..80", [1], count);
 
     [Fact]
     public void Decode_StoredPayloadShorterThanItsCount_Throws() =>
-        AssertInvalid("shorter", [1, 0x80, 0xFF, 0x02, 0x80, 0xFF], 2);
+        AssertInvalid("is 6 bytes, but a sample count of 2 needs 7.", [1, 0x80, 0xFF, 0x02, 0x80, 0xFF], 2);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(null)] // the count then comes from the length, which still leaves a partial ray
+    public void Decode_StoredPayloadWithTrailingBytes_Throws(int? count) =>
+        // The server writes exactly 1 + 3n bytes; anything longer is not its output.
+        AssertInvalid("is 5 bytes, but a sample count of 1 needs 4.", [1, 0x80, 0xFF, 0x02, 0x00], count);
 
     [Fact]
     public void Decode_TruncatedRangeCodedData_Throws()
@@ -201,11 +217,6 @@ public class RayDataDecoderTests
             encoder.Gamma(6089 + (0 * 80), magnitudeMinusOne);
         }), 2);
 
-    // ── helpers ───────────────────────────────────────────────────────────────
-
-    /// <summary>The class tree context of a frame's first sample: no left (10) and no upper (10) neighbour.</summary>
-    private const int FirstClassContexts = 363 + (((10 * 11) + 10) * 16);
-
     /// <summary>A class-0 first sample with the given distance and alignment, on the 8×10 pattern.</summary>
     /// <param name="encoder">The encoder to write to.</param>
     /// <param name="distance">The sample's distance.</param>
@@ -248,6 +259,12 @@ public class RayDataDecoderTests
         "sky" => (_, _) => Sky,
         // Left (4 px across) and upper (5 px up) neighbours differ by |8 - 5| = 3: activity level 3.
         "slope" => (x, y) => Pack(100 + (2 * x) + y, 30, 1),
+        // Material 0 in 4×5 steps: the left and upper neighbours are equal and the sample one higher,
+        // so the copy-left bit takes its "left equals up" context.
+        "steps" => (x, y) => Pack(300 + (x / 4) + (y / 5), 20, 0),
+        // One material, distances scattered over 160: every activity level, adjacent ones in the same
+        // frame and class, so a sample filed under the wrong level desynchronises the decoder.
+        "rough" => (x, y) => Pack(300 + (Hash(x, y) % 160), 20 + (Hash(y, x) % 8), 1),
         // Every material class, in blocks, with smooth distance and alignment ramps.
         "gradients" => (x, y) => Pack((200 + (3 * x) + (5 * y)) % 1024, (x + (2 * y)) % 64, ((x / 6) + (y / 5)) % 8),
         "escape" => (x, y) => Pack((500 + x) % 1024, y % 64, 8 + (((x * 7) + y) % 248)),

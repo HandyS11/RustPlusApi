@@ -42,13 +42,18 @@ public class CameraRendererTests
     [InlineData(1, 40000)] // well past the largest accepted height
     [InlineData(4097, 4097)] // area past the 4096 x 4096 cap
     [InlineData(1, 20_000_000)] // area past the cap along one axis
-    public void Constructor_RejectsOutOfRangeServerDimensions(int width, int height) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraRenderer(width, height));
+    public void Constructor_RejectsOutOfRangeServerDimensions(int width, int height)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new CameraRenderer(width, height));
+
+        Assert.StartsWith("Camera ", ex.Message, StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData(320, 180)] // the server's default camera
     [InlineData(1, 1)] // minimum
     [InlineData(4096, 4096)] // the cap itself
+    [InlineData(1, 32768)] // the largest accepted height
     public void Constructor_AcceptsDimensionsWithinRange(int width, int height)
     {
         using var image = Load(new CameraRenderer(width, height).Render());
@@ -209,8 +214,14 @@ public class CameraRendererTests
         var rangeCoded = new CameraRenderer(160, 90);
         var stored = new CameraRenderer(160, 90);
 
-        rangeCoded.AddRays(new CameraFrame { RayData = Encode(rays, 500, pattern), SampleOffset = 500, SampleCount = 3000 });
-        stored.AddRays(new CameraFrame { RayData = EncodeStored(rays), SampleOffset = 500, SampleCount = 3000 });
+        rangeCoded.AddRays(new CameraFrame
+        {
+            RayData = Encode(rays, 500, pattern), SampleOffset = 500, SampleCount = 3000
+        });
+        stored.AddRays(new CameraFrame
+        {
+            RayData = EncodeStored(rays), SampleOffset = 500, SampleCount = 3000
+        });
 
         Assert.Equal(stored.Render(), rangeCoded.Render());
     }
@@ -267,7 +278,10 @@ public class CameraRendererTests
         renderer.AddRays(Stored(0, Pack(512, 63, 2)));
         var before = renderer.Render();
 
-        renderer.AddRays(new CameraFrame { RayData = [], SampleOffset = 4, SampleCount = 3 });
+        renderer.AddRays(new CameraFrame
+        {
+            RayData = [], SampleOffset = 4, SampleCount = 3
+        });
 
         Assert.Equal(before, renderer.Render());
     }
@@ -280,7 +294,10 @@ public class CameraRendererTests
         var before = renderer.Render();
 
         Assert.Throws<InvalidDataException>(() =>
-            renderer.AddRays(new CameraFrame { RayData = [2, 0, 0, 0], SampleOffset = 4, SampleCount = 1 }));
+            renderer.AddRays(new CameraFrame
+            {
+                RayData = [2, 0, 0, 0], SampleOffset = 4, SampleCount = 1
+            }));
 
         Assert.Equal(before, renderer.Render());
     }
@@ -289,7 +306,10 @@ public class CameraRendererTests
     public void AddRays_RangeCodedFrameWithoutSampleCount_Throws()
     {
         var pattern = new SamplePattern(160, 90);
-        var frame = FrameOf(pattern, 160, 0, 3000, DistinctRays) with { SampleCount = null };
+        var frame = FrameOf(pattern, 160, 0, 3000, DistinctRays) with
+        {
+            SampleCount = null
+        };
 
         Assert.Throws<InvalidDataException>(() => new CameraRenderer(160, 90).AddRays(frame));
     }
@@ -301,7 +321,10 @@ public class CameraRendererTests
         var frame = FrameOf(pattern, 160, 0, 3000, DistinctRays);
 
         Assert.Throws<InvalidDataException>(() =>
-            new CameraRenderer(160, 90).AddRays(frame with { RayData = frame.RayData[..^1] }));
+            new CameraRenderer(160, 90).AddRays(frame with
+            {
+                RayData = frame.RayData[..^1]
+            }));
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -314,7 +337,10 @@ public class CameraRendererTests
     /// <param name="offset">The frame's <see cref="CameraFrame.SampleOffset"/>, as the server sends it.</param>
     /// <param name="rays">The packed rays.</param>
     private static CameraFrame Stored(int offset, params int[] rays) =>
-        new() { RayData = EncodeStored(rays), SampleOffset = offset, SampleCount = rays.Length };
+        new()
+        {
+            RayData = EncodeStored(rays), SampleOffset = offset, SampleCount = rays.Length
+        };
 
     /// <summary>The frame a server sends for <paramref name="rayAt"/>, encoded exactly as the server does.</summary>
     /// <param name="pattern">The camera's sampling pattern.</param>
@@ -323,7 +349,11 @@ public class CameraRendererTests
     /// <param name="count">The frame's sample count.</param>
     /// <param name="rayAt">The scene: the packed ray at pixel (x, y), y counted from the bottom.</param>
     private static CameraFrame FrameOf(
-        SamplePattern pattern, int width, int offset, int count, Func<int, int, int> rayAt) =>
+        SamplePattern pattern,
+        int width,
+        int offset,
+        int count,
+        Func<int, int, int> rayAt) =>
         new()
         {
             RayData = Encode(Sample(pattern, width, offset, count, rayAt), offset, pattern),
@@ -373,7 +403,8 @@ public class CameraRendererTests
         {
             for (var x = 0; x < image.Width; x++)
             {
-                Assert.True(expected(x, y) == image[x, y], $"pixel ({x}, {y}): expected {expected(x, y)}, got {image[x, y]}");
+                Assert.True(expected(x, y) == image[x, y],
+                    $"pixel ({x}, {y}): expected {expected(x, y)}, got {image[x, y]}");
             }
         }
     }
