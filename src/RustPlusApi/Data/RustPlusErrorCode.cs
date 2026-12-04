@@ -64,4 +64,16 @@ public enum RustPlusErrorCode
     /// with the entity's actual type). <see cref="ErrorMessage.Message"/> carries the mapper's
     /// exception message.</summary>
     ClientMappingFailed = 15,
+
+    /// <summary><c>update_app</c> — the server needs a newer camera protocol than the one requested:
+    /// a camera subscribe asked for a view version the server no longer serves (below 1 since server
+    /// build 27096015).</summary>
+    UpdateApp = 16,
+
+    /// <summary><c>player_online</c> — cameras can only be viewed while the paired player is not in
+    /// game; a camera subscribe sent while they are connected is refused.</summary>
+    PlayerOnline = 17,
+
+    /// <summary><c>invalid_id</c> — a camera subscribe was sent without a camera identifier.</summary>
+    InvalidId = 18,
 }

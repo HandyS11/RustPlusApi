@@ -22,6 +22,9 @@ public class ErrorCodeTests
     [InlineData("too_many_subscribers", RustPlusErrorCode.TooManySubscribers)]
     [InlineData("not_enabled", RustPlusErrorCode.NotEnabled)]
     [InlineData("no_player", RustPlusErrorCode.NoPlayer)]
+    [InlineData("update_app", RustPlusErrorCode.UpdateApp)]
+    [InlineData("player_online", RustPlusErrorCode.PlayerOnline)]
+    [InlineData("invalid_id", RustPlusErrorCode.InvalidId)]
     [InlineData("unknown-error", RustPlusErrorCode.Unknown)]
     [InlineData("some_future_identifier", RustPlusErrorCode.Unknown)]
     public void BuildAckOutput_MapsServerIdentifierToCode(string identifier, RustPlusErrorCode expected)
@@ -39,6 +42,16 @@ public class ErrorCodeTests
         var response = ResponseHelper.BuildGenericOutput<string>(false, default!, "not_found");
 
         Assert.Equal(RustPlusErrorCode.NotFound, response.Error!.Code);
+    }
+
+    [Theory]
+    [InlineData(RustPlusErrorCode.UpdateApp, 16)]
+    [InlineData(RustPlusErrorCode.PlayerOnline, 17)]
+    [InlineData(RustPlusErrorCode.InvalidId, 18)]
+    public void CameraSubscribeCodes_KeepTheirPublicNumericValues(RustPlusErrorCode code, int expected)
+    {
+        // The numeric values are part of the public contract: appended, never renumbered.
+        Assert.Equal(expected, (int)code);
     }
 
     [Fact]
