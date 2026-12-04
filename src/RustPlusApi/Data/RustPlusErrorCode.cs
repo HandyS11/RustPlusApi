@@ -36,7 +36,8 @@ public enum RustPlusErrorCode
     /// <summary><c>no_map</c> — the server has no map image available.</summary>
     NoMap = 8,
 
-    /// <summary><c>access_denied</c> — the player token does not grant access to this resource.</summary>
+    /// <summary><c>access_denied</c> — the player token does not grant access to this resource. A camera
+    /// subscribe gets it for a monument's fixed CCTV camera, which the companion app may not view.</summary>
     AccessDenied = 9,
 
     /// <summary><c>message_not_sent</c> — the team chat message was rejected.</summary>
@@ -48,9 +49,10 @@ public enum RustPlusErrorCode
     /// <summary><c>not_enabled</c> — the requested feature is disabled on this server.</summary>
     NotEnabled = 12,
 
-    /// <summary><c>no_player</c> — the target entity is gone: observed on camera subscribe
-    /// attempts after the camera entity had been destroyed in game (despite the name, it does
-    /// not indicate anything about the paired player's own state).</summary>
+    /// <summary><c>no_player</c> — the server cannot find the paired player's character, awake or
+    /// asleep. Since build 27096015 a camera subscribe checks this before looking the camera up; a
+    /// missing or destroyed camera is <see cref="NotFound"/>. (Older servers were seen returning it for
+    /// a destroyed camera in June 2026.)</summary>
     NoPlayer = 13,
 
     /// <summary>Client-side: the action is not supported by the target device, so the request

@@ -11,8 +11,9 @@ RustPlusApi splits this into two layers:
 > [!NOTE]
 > Targets the camera protocol of Rust server build 27096015 (December 2026) and later. Older
 > servers send a different ray encoding, which this version no longer renders. The decoder is
-> pinned by round trips through a port of the server's own encoder. Golden tests against frames
-> captured from a live server will return once a current server has been recorded.
+> pinned by round trips through a port of the server's own encoder. Golden tests replay frames
+> captured on 2026-12-04 from every device type on a live build 27133316 server, and re-encoding
+> each of those frames with the encoder port gives back the server's bytes exactly.
 
 ## Data flow
 
@@ -59,16 +60,20 @@ The client tracks which cells it has received and lists them when it re-subscrib
 only sends what changed. Trees are not exposed by the API yet. Version 2 (the entities in view,
 `AppCameraView`) is limited to Rust+ premium subscribers and is not requested.
 
-Besides `NoPlayer` (see the note under [CameraController](#cameracontroller)), a camera subscribe
-can fail with:
+A camera subscribe can fail with the following codes, listed in the order the server checks
+them. Rows marked *live* were reproduced against a build 27133316 server; the rest come from
+the decompiled server:
 
 | Code | Raw identifier | Meaning |
 | --- | --- | --- |
 | `NotEnabled` | `not_enabled` | Cameras are disabled on this server. |
-| `UpdateApp` | `update_app` | The server no longer accepts the camera view version the client asked for. |
-| `InvalidId` | `invalid_id` | The camera identifier is empty. |
+| `UpdateApp` | `update_app` | The server no longer accepts the camera view version the client asked for (*live*: version 0). |
+| `ServerError` | `server_error` | The server's camera renderer is not running. |
+| `InvalidId` | `invalid_id` | The camera identifier is empty (*live*). |
+| `NoPlayer` | `no_player` | The server cannot find the paired player's character, awake or asleep. |
 | `PlayerOnline` | `player_online` | The paired player is connected to the server; cameras are only viewable while they are offline. |
-| `NotFound` | `not_found` | No device has this identifier, the paired player may not control it, or the player is out of its range. |
+| `NotFound` | `not_found` | No device has this identifier (*live*), for example because it was destroyed; or the paired player may not control it, or is out of its range. |
+| `AccessDenied` | `access_denied` | The identifier belongs to a monument's fixed CCTV camera, which the companion app may not view. |
 
 ### `CameraInfo` properties
 
@@ -124,12 +129,19 @@ Each `CameraFrame` (delivered via `OnCameraRaysReceived`) contains:
   [How frames fill the image](#how-frames-fill-the-image)).
 - `RayData` — the frame's rays (distance, surface alignment and material each). The first byte
   selects the encoding: `0` for adaptive range coding, `1` for 3 stored bytes per ray.
-- `Distance` — how far the viewing player is from the camera, as a fraction (0–1) of the device's
-  control range; `0` when the server cannot place the viewer.
-- `Entities` — list of `CameraEntity` objects visible in the frame (id, type, position/rotation/size, name).
-- `TimeOfDay` — in-game time of day when captured (`null` if not reported).
-- `CameraPosition` / `CameraRotation` — world-space position and rotation (`null` if not reported).
-- `SampleRotation` — world-space rotation the frame's rays were sampled with (`null` if not reported).
+- `Distance` — how far the player controlling the device is from it, as a fraction (0–1) of the
+  device's control range; `0` when no one controls it (a static CCTV camera) or the server cannot
+  find that player.
+- `Entities` — the players near the camera (within 30 m by default) that its rays have hit, as
+  `CameraEntity` objects: id, position in the camera's frame (metres; x right, y up, z forward),
+  rotation relative to the camera (radians), bounds size, and the name within 10 m. Trees are not
+  listed: they arrive cell by cell since build 27096015.
+- `TimeOfDay` — the server sky's day–night blend when the frame was rendered: `0` at night, `1` in
+  full daylight. It is not the in-game hour (`null` if not reported).
+- `CameraPosition` / `CameraRotation` — world-space position, and rotation as Euler angles in radians
+  (`null` if not reported).
+- `SampleRotation` — world-space rotation the frame's rays were sampled with, as Euler angles in
+  radians (`null` if not reported).
 - `SampleCount` — number of rays encoded in `RayData` (`null` if not reported).
 - `SampleJitter` / `JitterSeed` — how far (in pixels per axis) the server moved each ray within its
   pixel, and the seed of those offsets; `SampleJitter` is `0` when the server has jitter disabled
@@ -188,7 +200,7 @@ escape hatches.
 >   before looking around if you need to return to the starting spot.
 > - **Drones take damage** — hitting the ground or structures and incoming fire all cost the
 >   drone HP, and a destroyed drone fails subsequent subscribes with
->   `RustPlusErrorCode.NoPlayer` (the entity is gone). Fly gently and land with short `Duck`
+>   `RustPlusErrorCode.NotFound` (the entity is gone). Fly gently and land with short `Duck`
 >   bursts. A player can attach a package for the drone to carry; a `FirePrimary` click drops
 >   it — use the raw `PressAsync(CameraButtons.FirePrimary)` for that (the gated
 >   `ShootAsync`/`ZoomAsync` deliberately refuse on drones).
@@ -203,14 +215,14 @@ One device-kind check exists per camera type, derived from live-observed control
 | Check | Rule | Live-observed flags |
 | --- | --- | --- |
 | `IsAutoTurret` | has `Reload` (turret-only input — a drone may render a crosshair, so `Crosshair` is not a reliable marker) | `Mouse, Fire, Reload, Crosshair` |
-| `IsDrone` | has `SprintAndDuck` (the drone's vertical movement controls) | `Movement, Mouse, SprintAndDuck` |
+| `IsDrone` | has `SprintAndDuck` (the drone's vertical movement controls) | `Movement, Mouse, SprintAndDuck` (June 2026); `Movement, Mouse, SprintAndDuck, Fire` (build 27133316) |
 | `IsPtzCamera` | has `Mouse` but is neither turret nor drone (`Fire` drives the zoom) | `Mouse, Fire` |
 | `IsStaticCamera` | `ControlFlags` is `None` | `None` |
 
 The four checks are mutually exclusive for every flag combination observed in game.
 
 A failed renewal raises `OnKeepAliveFailed` with the server's `ErrorMessage` (for example
-`NoPlayer` after the camera was destroyed in game; a disconnected client reports `Unknown`
+`NotFound` after the camera was destroyed in game; a disconnected client reports `Unknown`
 with the exception message). The controller keeps retrying, so a later reconnect recovers on
 its own — but frames going quiet after this event means the subscription is dead:
 
@@ -225,8 +237,9 @@ controller per client — the server tracks a single camera subscription per con
 > [!NOTE]
 > Cameras are accessed while the paired player is **disconnected** from the server. If the
 > camera entity itself has been destroyed in game, subscribing fails with
-> `RustPlusErrorCode.NoPlayer` (`no_player`) — despite the name, the error is about the
-> missing camera entity, not the player.
+> `RustPlusErrorCode.NotFound` (`not_found`). Servers before build 27096015 were seen answering
+> `RustPlusErrorCode.NoPlayer` (`no_player`) instead; current ones keep it for a paired player
+> the server cannot find.
 
 ## Rendering layer (RustPlusApi.Camera)
 
@@ -272,3 +285,21 @@ rustPlus.OnCameraRaysReceived += (_, frame) =>
     }
 };
 ```
+
+### What each device looks like
+
+Each image below is the render of the first 40 frames (two sampling cycles, about 2 seconds)
+from a device on a live build 27133316 server, captured on 2026-12-04. They are the approved
+images the golden tests compare against. The colours come from the material palette, and each
+surface is darkened by how far it faces away from the camera's forward axis. Level ground seen
+by a level camera therefore renders nearly black; that is the server's data, not a decoding
+error.
+
+| Device | Control flags | Render |
+| --- | --- | --- |
+| Static CCTV (`CAM01`) | `None` | ![CAM01](../images/cameras/cam01.png) |
+| PTZ camera (`PTZ01`) | `Mouse, Fire` | ![PTZ01](../images/cameras/ptz01.png) |
+| Auto-turret (`TURRET01`) | `Mouse, Fire, Reload, Crosshair` | ![TURRET01](../images/cameras/turret01.png) |
+| Auto-turret (`TURRET02`) | `Mouse, Fire, Reload, Crosshair` | ![TURRET02](../images/cameras/turret02.png) |
+| Drone (`DRONE01`) | `Movement, Mouse, SprintAndDuck, Fire` | ![DRONE01](../images/cameras/drone01.png) |
+| Drone (`DRONE02`) | `Movement, Mouse, SprintAndDuck, Fire` | ![DRONE02](../images/cameras/drone02.png) |
