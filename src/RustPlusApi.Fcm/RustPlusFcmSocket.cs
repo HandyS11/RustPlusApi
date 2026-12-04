@@ -173,6 +173,9 @@ public abstract class RustPlusFcmSocket(
     /// Safe read points: inside a <see cref="PersistentIdReceived"/> handler or any other
     /// notification event (same thread as the harvest), or after <see cref="Disconnect"/>.</para>
     /// </remarks>
+    [SuppressMessage("Major Code Smell", "S2365:Properties should not make collection or array copies",
+        Justification = "Documented snapshot, shipped on IRustPlusFcmSocket since v2.0.0-beta.3; the copy "
+                        + "is what keeps callers from holding a live view the receive loop mutates.")]
     public IReadOnlyCollection<string> PersistentIds =>
         persistentIds is null ? [] : [.. persistentIds];
 
