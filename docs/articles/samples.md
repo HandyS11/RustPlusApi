@@ -68,7 +68,8 @@ Enter at a prompt to reuse the last value.
 
 ```bash
 # Copy the credentials.json printed by the Register app (or fill in credentials.sample.json:
-# ip / port / playerId / playerToken, plus serverId / authToken for the companion socket), then:
+# playerId / playerToken, plus serverId / authToken for the companion socket or ip / port to
+# connect directly; ip / port may be empty when the pairing only offers the companion socket), then:
 dotnet run --project samples/RustPlus.ConsoleApp
 # or pass the path explicitly:
 dotnet run --project samples/RustPlus.ConsoleApp -- /path/to/credentials.json
