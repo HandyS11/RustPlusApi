@@ -28,6 +28,7 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
         await using var controller = response.Data!;
         var renderer = new CameraRenderer(controller.Info.Width, controller.Info.Height);
         var renderLock = new object();
+        var skippedFrames = 0;
 
         controller.OnFrameReceived += OnRays;
 
@@ -35,7 +36,16 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
         {
             lock (renderLock)
             {
-                renderer.AddRays(frame);
+                try
+                {
+                    renderer.AddRays(frame);
+                }
+                catch (InvalidDataException)
+                {
+                    // Never let a bad frame escape the handler: it would surface on the client's
+                    // ErrorOccurred and pause the receive loop. The image just keeps its last state.
+                    skippedFrames++;
+                }
             }
         }
 
@@ -46,7 +56,8 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
             {
                 Console.Clear();
                 var flags = controller.Info.ControlFlags;
-                Console.WriteLine($"Camera '{cameraId}' ({controller.Info.Width}x{controller.Info.Height}) — subscribed.");
+                Console.WriteLine(
+                    $"Camera '{cameraId}' ({controller.Info.Width}x{controller.Info.Height}) — subscribed.");
                 var deviceKind = "";
                 if (controller.IsAutoTurret)
                 {
@@ -61,7 +72,15 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
                     deviceKind = " — PTZ camera";
                 }
 
-                Console.WriteLine($"Supported controls: {(flags == CameraControlFlags.None ? "none (static camera)" : flags)}{deviceKind}");
+                Console.WriteLine(
+                    $"Supported controls: {(flags == CameraControlFlags.None ? "none (static camera)" : flags)}{deviceKind}");
+                lock (renderLock)
+                {
+                    if (skippedFrames > 0)
+                    {
+                        Console.WriteLine($"Skipped {skippedFrames} frame(s) whose ray data could not be decoded.");
+                    }
+                }
 
                 // The menu only lists actions this device advertises; the controller refuses
                 // anything else client-side (NotSupported) without sending — the server would
@@ -110,6 +129,7 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
                         {
                             asciiFrame = renderer.Render();
                         }
+
                         CameraAsciiRenderer.Print(asciiFrame);
                         Console.WriteLine("\nPress any key to continue...");
                         Console.ReadKey(intercept: true);
@@ -120,19 +140,22 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
                         {
                             pngFrame = renderer.Render();
                         }
+
                         var path = SavePng(cameraId, pngFrame);
                         Console.WriteLine($"Saved {path}");
                         Console.WriteLine("\nPress any key to continue...");
                         Console.ReadKey(intercept: true);
                         break;
                     case 'w':
-                        DisplayUtilities.DisplayJson("Move(Forward)", await controller.MoveAsync(CameraButtons.Forward));
+                        DisplayUtilities.DisplayJson("Move(Forward)",
+                            await controller.MoveAsync(CameraButtons.Forward));
                         break;
                     case 'a':
                         DisplayUtilities.DisplayJson("Move(Left)", await controller.MoveAsync(CameraButtons.Left));
                         break;
                     case 's':
-                        DisplayUtilities.DisplayJson("Move(Backward)", await controller.MoveAsync(CameraButtons.Backward));
+                        DisplayUtilities.DisplayJson("Move(Backward)",
+                            await controller.MoveAsync(CameraButtons.Backward));
                         break;
                     case 'd':
                         DisplayUtilities.DisplayJson("Move(Right)", await controller.MoveAsync(CameraButtons.Right));
@@ -166,7 +189,8 @@ internal sealed class CameraSession(IRustPlus rustPlus, EntityIdStore ids)
                         DisplayUtilities.DisplayJson("Shoot", await controller.ShootAsync());
                         break;
                     case 'g':
-                        DisplayUtilities.DisplayJson("FireSecondary", await controller.PressAsync(CameraButtons.FireSecondary));
+                        DisplayUtilities.DisplayJson("FireSecondary",
+                            await controller.PressAsync(CameraButtons.FireSecondary));
                         break;
                     case 'h':
                         DisplayUtilities.DisplayJson("FireThird", await controller.PressAsync(CameraButtons.FireThird));

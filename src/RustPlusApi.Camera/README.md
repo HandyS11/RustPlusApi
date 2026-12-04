@@ -45,15 +45,18 @@ camera.OnFrameReceived += (_, frame) =>
 // (RustPlusErrorCode.NotSupported) without sending — the server acks unsupported inputs
 // with success while ignoring them, and zoom shares FirePrimary with turret fire.
 
+// AddRays throws InvalidDataException for a frame it cannot decode (the image is left as it was);
+// catch it in the handler so the exception does not reach the client's receive loop.
+
 // Raised when a renewal fails (e.g. NoPlayer after the camera was destroyed in game):
 camera.OnKeepAliveFailed += (_, error) => Console.WriteLine($"{error.Code} {error.Message}");
 ```
 
 Frames accumulate — each `AddRays` fills in more samples, so the image sharpens over time.
 
-> Validated against real captured frames: golden render tests pin the decode output to
-> live-captured frame sequences from every device type (static CCTV, PTZ camera, auto-turret,
-> drone). Refresh a fixture any time with the sample's headless capture mode
+> Targets the camera protocol of Rust server build 27096015 and later; older servers send an
+> encoding this version no longer renders. The decoder is pinned by round trips through a port
+> of the server's own encoder. Record live frames with the sample's headless capture mode
 > (`RustPlus.Camera.ConsoleApp … capture <cameraId> <seconds> [outDir]`).
 
 ## Documentation

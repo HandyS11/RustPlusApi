@@ -86,8 +86,9 @@ Render fidelity is validated against real captured frames.
 dotnet run --project samples/RustPlus.Camera.ConsoleApp
 ```
 
-It also has a headless capture mode for generating render fixtures from a live camera (writes
-a JSON frame dump plus the rendered PNG — this is how the golden-test fixtures were made):
+It also has a headless capture mode for recording a live camera: it writes a JSON dump of the
+raw frames (offset, sample count, jitter and ray data per frame) plus the rendered PNG, which
+is what golden-test fixtures are made from:
 
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp -- [credentialsPath] capture <cameraId> <durationSeconds> [outputDir]

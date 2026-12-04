@@ -9,9 +9,10 @@ RustPlusApi splits this into two layers:
   so the core stays image-free.
 
 > [!NOTE]
-> Render fidelity is validated against real captured frames — golden tests in
-> `RustPlusApi.Camera.UnitTests` pin the decode output to live-captured frame sequences from
-> every device type: static CCTV, PTZ camera, auto-turret and drone (2026-06-12).
+> Targets the camera protocol of Rust server build 27096015 (December 2026) and later. Older
+> servers send a different ray encoding, which this version no longer renders. The decoder is
+> pinned by round trips through a port of the server's own encoder. Golden tests against frames
+> captured from a live server will return once a current server has been recorded.
 
 ## Data flow
 
@@ -43,7 +44,7 @@ if (!info.IsSuccess) return;
 
 rustPlus.OnCameraRaysReceived += (_, frame) =>
 {
-    // frame.VerticalFov, frame.Distance, frame.RayData (RLE depth+material), frame.Entities
+    // frame.VerticalFov, frame.SampleOffset, frame.RayData (compressed depth+material), frame.Entities
 };
 
 await rustPlus.SendCameraInputAsync(CameraButtons.Forward | CameraButtons.FirePrimary,
@@ -51,6 +52,23 @@ await rustPlus.SendCameraInputAsync(CameraButtons.Forward | CameraButtons.FirePr
 
 await rustPlus.UnsubscribeFromCameraAsync();
 ```
+
+The client subscribes with camera view version 1, the lowest a current server accepts. Since
+build 27096015 the server also streams the trees around the camera, cell by cell (`AppTreeCells`).
+The client tracks which cells it has received and lists them when it re-subscribes, so the server
+only sends what changed. Trees are not exposed by the API yet. Version 2 (the entities in view,
+`AppCameraView`) is limited to Rust+ premium subscribers and is not requested.
+
+Besides `NoPlayer` (see the note under [CameraController](#cameracontroller)), a camera subscribe
+can fail with:
+
+| Code | Raw identifier | Meaning |
+| --- | --- | --- |
+| `NotEnabled` | `not_enabled` | Cameras are disabled on this server. |
+| `UpdateApp` | `update_app` | The server no longer accepts the camera view version the client asked for. |
+| `InvalidId` | `invalid_id` | The camera identifier is empty. |
+| `PlayerOnline` | `player_online` | The paired player is connected to the server; cameras are only viewable while they are offline. |
+| `NotFound` | `not_found` | No device has this identifier, the paired player may not control it, or the player is out of its range. |
 
 ### `CameraInfo` properties
 
@@ -102,9 +120,12 @@ await rustPlus.UnsubscribeFromCameraAsync();
 Each `CameraFrame` (delivered via `OnCameraRaysReceived`) contains:
 
 - `VerticalFov` — vertical field-of-view in degrees.
-- `SampleOffset` — index into the shuffled sample-position buffer.
-- `RayData` — run-length-encoded depth/material bytes.
-- `Distance` — maximum ray-cast distance used when encoding the frame.
+- `SampleOffset` — where this frame's rays start in the camera's sampling cycle (see
+  [How frames fill the image](#how-frames-fill-the-image)).
+- `RayData` — the frame's rays (distance, surface alignment and material each). The first byte
+  selects the encoding: `0` for adaptive range coding, `1` for 3 stored bytes per ray.
+- `Distance` — how far the viewing player is from the camera, as a fraction (0–1) of the device's
+  control range; `0` when the server cannot place the viewer.
 - `Entities` — list of `CameraEntity` objects visible in the frame (id, type, position/rotation/size, name).
 - `TimeOfDay` — in-game time of day when captured (`null` if not reported).
 - `CameraPosition` / `CameraRotation` — world-space position and rotation (`null` if not reported).
@@ -225,5 +246,29 @@ rustPlus.OnCameraRaysReceived += (_, frame) =>
 };
 ```
 
-Frames accumulate: each `AddRays` fills in more samples, so the image sharpens over successive
-frames.
+### How frames fill the image
+
+The server cuts the image into 4×5-pixel tiles and casts rays in a fixed cycle of 20 phases: each
+phase visits one position inside every tile. A frame carries the next `SampleCount` rays of that
+cycle, starting at `SampleOffset` and wrapping at its end. Early frames therefore paint a coarse grid
+across the whole image, and later ones fill it in. `AddRays` keeps the latest ray for each pixel;
+pixels no frame has reached yet render transparent.
+
+`AddRays` throws `InvalidDataException` for a frame whose ray data it cannot decode, before
+painting anything, so the image keeps its previous state. Catch it in your frame handler: an
+exception that escapes a client event handler is reported on `ErrorOccurred`, and the receive
+loop pauses briefly before reading the next message.
+
+```csharp
+rustPlus.OnCameraRaysReceived += (_, frame) =>
+{
+    try
+    {
+        renderer.AddRays(frame);
+    }
+    catch (InvalidDataException ex)
+    {
+        Console.WriteLine($"Skipped a frame: {ex.Message}");
+    }
+};
+```
