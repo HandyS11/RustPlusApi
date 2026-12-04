@@ -76,9 +76,10 @@ header .navbar-brand:hover {
   color: var(--rp-rust-bright);
 }
 
-/* rust underline accent below the header */
-header {
-  border-bottom: 2px solid var(--rp-rust) !important;
+/* rust underline accent below the header; the extra type selector outranks
+   DocFX's .border-bottom utility by specificity alone */
+header.border-bottom {
+  border-bottom: 2px solid var(--rp-rust);
 }
 
 /* ---------- buttons ---------- */
@@ -159,14 +160,24 @@ header {
   border-radius: 0.75rem;
   padding: 1.25rem;
   background: var(--bs-tertiary-bg);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .rp-card:hover {
   color: inherit;
   border-color: var(--rp-rust);
   box-shadow: 0 0 20px rgba(206, 65, 43, 0.25);
-  transform: translateY(-2px);
+}
+
+/* the hover lift is spatial motion: only for users who haven't asked to reduce it */
+@media (prefers-reduced-motion: no-preference) {
+  .rp-card {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+
+  .rp-card:hover {
+    transform: translateY(-2px);
+  }
 }
 
 .rp-card .rp-card-icon {
