@@ -136,6 +136,20 @@ public class CameraViewMapperTests
     }
 
     [Fact]
+    public void ToCameraViewEntity_EmptyName_IsNull()
+    {
+        // The server writes the name of every entity it describes, as "" for all but players within
+        // the name distance (seen live on 2026-12-05): an empty name is no name.
+        var entity = new AppCameraView.VisibleEntity
+        {
+            EntityId = 1, Name = ""
+        };
+        Assert.True(entity.ShouldSerializeName());
+
+        Assert.Null(entity.ToCameraViewEntity().Name);
+    }
+
+    [Fact]
     public void ToCameraViewEntity_AbsentFields_TakeTheServerDefaults()
     {
         var model = new AppCameraView.VisibleEntity().ToCameraViewEntity();

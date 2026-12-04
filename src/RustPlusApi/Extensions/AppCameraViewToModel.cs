@@ -40,7 +40,8 @@ public static class AppCameraViewToModel
             Rotation = entity.Rotation.ToVector3(),
             Scale = entity.ShouldSerializeScale() ? entity.Scale : 1f,
             Flags = entity.Flags,
-            Name = entity.ShouldSerializeName() ? entity.Name : null,
+            // The server writes a name for every entity, empty unless it is a player near the camera.
+            Name = string.IsNullOrEmpty(entity.Name) ? null : entity.Name,
             Player = entity.Player?.ToCameraViewPlayer(),
             Grade = entity.Grade,
             Skin = entity.Skin,
