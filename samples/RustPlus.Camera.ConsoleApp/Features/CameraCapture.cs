@@ -69,13 +69,12 @@ internal sealed class CameraCapture(IRustPlus rustPlus)
         {
             var started = DateTime.UtcNow;
             var deadline = started + duration;
-            while (DateTime.UtcNow < deadline)
+            for (var remaining = duration; remaining > TimeSpan.Zero; remaining = deadline - DateTime.UtcNow)
             {
-                var slice = deadline - DateTime.UtcNow;
-                if (slice > TimeSpan.Zero)
-                {
-                    await Task.Delay(slice < ResubscribeInterval ? slice : ResubscribeInterval);
-                }
+                // Round the wait up to whole milliseconds: a timer can fire a hair early, and the
+                // sub-millisecond remainder would otherwise complete at once and spin until the deadline.
+                var slice = remaining < ResubscribeInterval ? remaining : ResubscribeInterval;
+                await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(slice.TotalMilliseconds)));
 
                 int count;
                 lock (fixture.Frames)
