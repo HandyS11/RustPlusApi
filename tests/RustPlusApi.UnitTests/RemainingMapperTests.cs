@@ -279,4 +279,110 @@ public class RemainingMapperTests
         Assert.False(info.ShouldSerializeCamerasEnabled());
         Assert.Null(info.ToServerInfo().CamerasEnabled);
     }
+
+    [Fact]
+    public void ToServerInfo_MapsMapUrlsAndBuildMetadata()
+    {
+        var info = new AppInfo
+        {
+            Name = "n",
+            HeaderImage = "h",
+            Url = "u",
+            Map = "m",
+            LevelUrl = "https://example.com/level.map",
+            MapImageUrl = "https://example.com/map.png",
+            Changeset = "abc123",
+            Branch = "main",
+            BuildDate = 1_764_806_400
+        };
+
+        var model = info.ToServerInfo();
+
+        Assert.Equal("https://example.com/level.map", model.LevelUrl);
+        Assert.Equal("https://example.com/map.png", model.MapImageUrl);
+        Assert.Equal("abc123", model.Changeset);
+        Assert.Equal("main", model.Branch);
+        Assert.Equal(new DateTime(2025, 12, 4, 0, 0, 0, DateTimeKind.Utc), model.BuildDate);
+        Assert.Equal(DateTimeKind.Utc, model.BuildDate!.Value.Kind);
+    }
+
+    [Fact]
+    public void ToServerInfo_AbsentMapUrlsAndBuildMetadata_AreNull()
+    {
+        // level_url, map_image_url, changeset, branch and build_date arrived in server build
+        // 27096015; an older server omits them.
+        var info = new AppInfo
+        {
+            Name = "n", HeaderImage = "h", Url = "u", Map = "m"
+        };
+
+        var model = info.ToServerInfo();
+
+        Assert.Null(model.LevelUrl);
+        Assert.Null(model.MapImageUrl);
+        Assert.Null(model.Changeset);
+        Assert.Null(model.Branch);
+        Assert.Null(model.BuildDate);
+    }
+
+    [Fact]
+    public void ToServerInfo_BlankMapUrlsAndBuildMetadata_AreNull()
+    {
+        // The server sends "" for both URLs when it hides its map (map disabled or fog of war), and
+        // "" / 0 for the build fields when it has no build info. Blank means "not available".
+        var info = new AppInfo
+        {
+            Name = "n",
+            HeaderImage = "h",
+            Url = "u",
+            Map = "m",
+            LevelUrl = "",
+            MapImageUrl = "",
+            Changeset = "",
+            Branch = "",
+            BuildDate = 0
+        };
+        Assert.True(info.ShouldSerializeLevelUrl());
+        Assert.True(info.ShouldSerializeBuildDate());
+
+        var model = info.ToServerInfo();
+
+        Assert.Null(model.LevelUrl);
+        Assert.Null(model.MapImageUrl);
+        Assert.Null(model.Changeset);
+        Assert.Null(model.Branch);
+        Assert.Null(model.BuildDate);
+    }
+
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(253_402_300_800L)] // one second past 9999-12-31T23:59:59Z
+    public void ToServerInfo_OutOfRangeBuildDate_IsNullInsteadOfThrowing(long buildDate)
+    {
+        var info = new AppInfo
+        {
+            Name = "n",
+            HeaderImage = "h",
+            Url = "u",
+            Map = "m",
+            BuildDate = buildDate
+        };
+
+        Assert.Null(info.ToServerInfo().BuildDate);
+    }
+
+    [Fact]
+    public void ToServerInfo_LatestRepresentableBuildDate_IsMapped()
+    {
+        var info = new AppInfo
+        {
+            Name = "n",
+            HeaderImage = "h",
+            Url = "u",
+            Map = "m",
+            BuildDate = 253_402_300_799L
+        };
+
+        Assert.Equal(new DateTime(9999, 12, 31, 23, 59, 59, DateTimeKind.Utc), info.ToServerInfo().BuildDate);
+    }
 }

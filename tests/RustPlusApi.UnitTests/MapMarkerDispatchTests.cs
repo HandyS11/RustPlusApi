@@ -9,7 +9,7 @@ namespace RustPlusApi.UnitTests;
 /// <c>UnknownMarkers</c> instead of throwing.</summary>
 public class MapMarkerDispatchTests
 {
-    private static AppMapMarkers With(params (ulong id, AppMarkerType type)[] markers)
+    private static AppMapMarkers With(params (uint id, AppMarkerType type)[] markers)
     {
         var m = new AppMapMarkers();
         foreach (var (id, type) in markers)

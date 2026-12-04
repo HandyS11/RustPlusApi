@@ -179,6 +179,8 @@ message AppBroadcast {
 	optional AppClanChanged clan_changed = 7;
 	optional AppNewClanMessage clan_message = 8;
 	optional AppCameraRays camera_rays = 10;
+	optional AppTreeCells camera_trees = 11;
+	optional AppCameraView camera_view = 12;
 }
 
 message AppEmpty {
@@ -228,6 +230,11 @@ message AppInfo {
 	optional int32 nexus_id = 14;
 	optional string nexus_zone = 15;
 	optional bool cameras_enabled = 16;
+	optional string level_url = 17;
+	optional string map_image_url = 18;
+	optional string changeset = 19;
+	optional string branch = 20;
+	optional int64 build_date = 21;
 }
 
 message AppTime {
@@ -236,6 +243,9 @@ message AppTime {
 	required float sunrise = 3;
 	required float sunset = 4;
 	required float time = 5;
+	optional int32 year = 6;
+	optional int32 month = 7;
+	optional int32 day = 8;
 }
 
 message AppMap {
@@ -313,7 +323,7 @@ message AppTeamChat {
 }
 
 message AppMarker {
-	required uint64 id = 1;
+	required uint32 id = 1;
 	required AppMarkerType type = 2;
 	required float x = 3;
 	required float y = 4;
@@ -404,6 +414,9 @@ message AppNewClanMessage {
 
 message AppCameraSubscribe {
 	required string camera_id = 1;
+	optional uint32 version = 2;
+	repeated uint64 known_tree_cells = 3;
+	optional bool skip_rays = 4;
 }
 
 message AppCameraInput {
@@ -417,6 +430,7 @@ message AppCameraInfo {
 	required float near_plane = 3;
 	required float far_plane = 4;
 	required int32 control_flags = 5;
+	optional uint32 version = 6;
 }
 
 message AppCameraRays {
@@ -429,6 +443,9 @@ message AppCameraRays {
 	optional Vector3 camera_position = 7;
 	optional Vector3 camera_rotation = 8;
 	optional Vector3 sample_rotation = 9;
+	optional int32 sample_count = 10;
+	optional float sample_jitter = 11;
+	optional uint32 jitter_seed = 12;
 
 	enum EntityType {
 		Tree = 1;
@@ -447,4 +464,97 @@ message AppCameraRays {
 
 message AppTeamKick {
 	optional uint64 steam_id = 1;
+}
+
+message AppCameraView {
+	optional float vertical_fov = 1;
+	optional Vector3 camera_position = 2;
+	optional Vector3 camera_rotation = 3;
+	optional float hour = 4;
+	repeated AppCameraView.VisibleEntity visible_entities = 5;
+	repeated uint64 removed_entities = 6;
+	optional bool all_entities = 7;
+
+	message HeldAttachment {
+		optional uint32 prefab_id = 1;
+		optional Vector3 position = 2;
+		optional Vector3 rotation = 3;
+		optional int32 flags = 4;
+	}
+
+	message HeldItem {
+		optional uint32 prefab_id = 1;
+		optional int32 flags = 2;
+		repeated HeldAttachment attachments = 3;
+		optional bool holstered = 4;
+	}
+
+	enum PlayerPose {
+		Standing = 0;
+		Ducked = 1;
+		Sleeping = 2;
+		Wounded = 3;
+		Mounted = 4;
+		Swimming = 5;
+	}
+
+	message VisibleEntity {
+		optional uint64 entity_id = 1;
+		optional uint32 prefab_id = 2;
+		optional Vector3 position = 3;
+		optional Vector3 rotation = 4;
+		optional float scale = 5;
+		optional int32 flags = 6;
+		optional int32 grade = 7;
+		optional uint64 skin = 8;
+		optional uint64 model_state = 9;
+		optional uint32 color = 10;
+		optional string name = 11;
+		optional VisiblePlayer player = 12;
+		optional Vector3 spin = 13;
+		optional Vector3 aim = 14;
+		optional float wind_speed = 15;
+		optional float wind_aim = 16;
+		optional uint32 model = 17;
+		optional float growth = 18;
+		optional float fruit_scale = 19;
+		optional float health = 20;
+		optional int32 variant = 21;
+		optional VisiblePlayer figure = 22;
+		optional int32 figure_pose = 23;
+		optional int32 coat_seed = 24;
+	}
+
+	message VisiblePlayer {
+		optional PlayerPose pose = 1;
+		repeated int32 wearing = 2;
+		optional int32 model_flags = 3;
+		optional int32 mount_pose = 4;
+		optional float water_level = 5;
+		repeated uint32 body_parts = 6;
+		optional uint32 skin_set = 7;
+		optional float look_pitch = 8;
+		optional uint32 gesture = 9;
+		optional HeldItem held = 10;
+		optional int32 held_action = 11;
+		optional uint32 held_action_count = 12;
+		repeated HeldItem carried = 13;
+		repeated uint32 wearing_parts = 14;
+	}
+}
+
+message AppTreeCells {
+	optional float cell_size = 1;
+	optional int32 grid_size = 2;
+	optional float radius = 3;
+	repeated AppTreeCells.Cell cells = 4;
+
+	message Cell {
+		optional uint32 index = 1;
+		optional uint32 version = 2;
+		repeated uint32 prefab_ids = 3;
+		repeated uint64 net_ids = 4;
+		optional bytes trees = 5;
+		repeated Vector3 sizes = 6;
+	}
 }

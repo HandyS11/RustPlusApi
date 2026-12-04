@@ -233,7 +233,12 @@ public static class MockResponses
         Nexus = "",
         NexusId = 123,
         NexusZone = "",
-        CamerasEnabled = true
+        CamerasEnabled = true,
+        LevelUrl = ExampleBaseUrl + "/level.map",
+        MapImageUrl = ExampleBaseUrl + "/map.png",
+        Changeset = "abc123",
+        Branch = "main",
+        BuildDate = 1_764_806_400
     };
 
     public static AppTime SampleTime() => new()
@@ -242,7 +247,10 @@ public static class MockResponses
         TimeScale = 1f,
         Sunrise = 7f,
         Sunset = 20f,
-        Time = 12.5f
+        Time = 12.5f,
+        Year = 2026,
+        Month = 12,
+        Day = 4
     };
 
     public static AppMap SampleMap() => new()

@@ -63,6 +63,7 @@ await rustPlus.UnsubscribeFromCameraAsync();
 | `NearPlane` | `float` | Near clip-plane distance. |
 | `FarPlane` | `float` | Far clip-plane distance (maximum ray-cast range). |
 | `ControlFlags` | `CameraControlFlags` | Bitmask of inputs the camera accepts. |
+| `Version` | `uint?` | Camera view version the server granted: `1` for ray data and trees, `2` for those plus the entities in view (Rust+ premium subscribers only). `null` if the server is too old to report it. |
 
 ### `CameraControlFlags` values
 
@@ -108,6 +109,10 @@ Each `CameraFrame` (delivered via `OnCameraRaysReceived`) contains:
 - `TimeOfDay` — in-game time of day when captured (`null` if not reported).
 - `CameraPosition` / `CameraRotation` — world-space position and rotation (`null` if not reported).
 - `SampleRotation` — world-space rotation the frame's rays were sampled with (`null` if not reported).
+- `SampleCount` — number of rays encoded in `RayData` (`null` if not reported).
+- `SampleJitter` / `JitterSeed` — how far (in pixels per axis) the server moved each ray within its
+  pixel, and the seed of those offsets; `SampleJitter` is `0` when the server has jitter disabled
+  (`null` if not reported).
 
 ## CameraController
 

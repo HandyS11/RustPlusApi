@@ -34,4 +34,16 @@ public record CameraFrame
 
     /// <summary>World-space rotation the frame's rays were sampled with, if reported.</summary>
     public Vector3? SampleRotation { get; init; }
+
+    /// <summary>Number of rays encoded in <see cref="RayData"/>, if reported.</summary>
+    public int? SampleCount { get; init; }
+
+    /// <summary>
+    /// Furthest, in pixels per axis, the server moved each ray within its pixel, if reported.
+    /// <c>0</c> means the server has jitter disabled.
+    /// </summary>
+    public float? SampleJitter { get; init; }
+
+    /// <summary>Seed of the per-ray jitter offsets for this frame, if reported.</summary>
+    public uint? JitterSeed { get; init; }
 }

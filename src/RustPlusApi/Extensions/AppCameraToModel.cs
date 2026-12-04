@@ -22,7 +22,8 @@ public static class AppCameraToModel
             Height = appCameraInfo.Height,
             NearPlane = appCameraInfo.NearPlane,
             FarPlane = appCameraInfo.FarPlane,
-            ControlFlags = (CameraControlFlags)appCameraInfo.ControlFlags
+            ControlFlags = (CameraControlFlags)appCameraInfo.ControlFlags,
+            Version = appCameraInfo.ShouldSerializeVersion() ? appCameraInfo.Version : null
         };
     }
 
@@ -40,7 +41,10 @@ public static class AppCameraToModel
             TimeOfDay = appCameraRays.ShouldSerializeTimeOfDay() ? appCameraRays.TimeOfDay : null,
             CameraPosition = appCameraRays.CameraPosition?.ToVector3(),
             CameraRotation = appCameraRays.CameraRotation?.ToVector3(),
-            SampleRotation = appCameraRays.SampleRotation?.ToVector3()
+            SampleRotation = appCameraRays.SampleRotation?.ToVector3(),
+            SampleCount = appCameraRays.ShouldSerializeSampleCount() ? appCameraRays.SampleCount : null,
+            SampleJitter = appCameraRays.ShouldSerializeSampleJitter() ? appCameraRays.SampleJitter : null,
+            JitterSeed = appCameraRays.ShouldSerializeJitterSeed() ? appCameraRays.JitterSeed : null
         };
     }
 
@@ -58,7 +62,10 @@ public static class AppCameraToModel
             TimeOfDay = appCameraRays.ShouldSerializeTimeOfDay() ? appCameraRays.TimeOfDay : null,
             CameraPosition = appCameraRays.CameraPosition?.ToVector3(),
             CameraRotation = appCameraRays.CameraRotation?.ToVector3(),
-            SampleRotation = appCameraRays.SampleRotation?.ToVector3()
+            SampleRotation = appCameraRays.SampleRotation?.ToVector3(),
+            SampleCount = appCameraRays.ShouldSerializeSampleCount() ? appCameraRays.SampleCount : null,
+            SampleJitter = appCameraRays.ShouldSerializeSampleJitter() ? appCameraRays.SampleJitter : null,
+            JitterSeed = appCameraRays.ShouldSerializeJitterSeed() ? appCameraRays.JitterSeed : null
         };
     }
 

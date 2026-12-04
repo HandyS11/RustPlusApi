@@ -29,6 +29,11 @@ public class MapperTests
         Assert.Equal(info.Seed, model.Seed);
         Assert.Equal(info.Salt, model.Salt);
         Assert.Equal(info.LogoImage, model.LogoImage);
+        Assert.Equal(info.LevelUrl, model.LevelUrl);
+        Assert.Equal(info.MapImageUrl, model.MapImageUrl);
+        Assert.Equal(info.Changeset, model.Changeset);
+        Assert.Equal(info.Branch, model.Branch);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(info.BuildDate).UtcDateTime, model.BuildDate);
     }
 
     [Fact]
@@ -55,5 +60,8 @@ public class MapperTests
         Assert.Equal(time.Sunrise, model.Sunrise);
         Assert.Equal(time.Sunset, model.Sunset);
         Assert.Equal(time.Time, model.Time);
+        Assert.Equal(time.Year, model.Year);
+        Assert.Equal(time.Month, model.Month);
+        Assert.Equal(time.Day, model.Day);
     }
 }
