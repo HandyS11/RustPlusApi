@@ -190,19 +190,22 @@ if (device.IsSuccess)
 
 Keep the strict methods when you *want* the type check (e.g. to detect a mis-paired entity).
 
-## Camera subscribe fails with `no_player`
+## Camera subscribe fails with `not_found` or `no_player`
 
 **Symptom:** `SubscribeToCameraAsync` (or `CameraController.SubscribeAsync`) returns
-`IsSuccess = false` with `RustPlusErrorCode.NoPlayer` (raw identifier `no_player`) for an
-identifier that worked before.
+`IsSuccess = false` with `RustPlusErrorCode.NotFound` (`not_found`) or
+`RustPlusErrorCode.NoPlayer` (`no_player`) for an identifier that worked before.
 
-**Cause:** the camera entity no longer exists — it was destroyed in game. Despite the name,
-the error says nothing about the paired player's own state. (Verified live: a destroyed
-camera produced exactly this error; rebuilding it restored access.)
+**Cause:** since build 27096015 the server answers `not_found` when no device has the
+identifier, which is what a destroyed camera, turret or drone leaves behind. It also answers
+`not_found` when the paired player may not control the device or is out of its range.
+`no_player` means the server cannot find the paired player's character, awake or asleep. It
+checks that before looking the camera up. (In June 2026, before build 27096015, a destroyed
+camera was seen returning `no_player`.)
 
-**Fix:** rebuild the camera/turret/drone in game and set the identifier again on the computer
-station. Also remember that cameras are watched while the paired player is *disconnected*
-from the server.
+**Fix:** for `not_found`, rebuild the camera/turret/drone in game and set the identifier again
+on the computer station. For `no_player`, make sure the paired player still has a character on
+the server. Cameras are watched while the paired player is *disconnected* from the server.
 
 ## `ErrorOccurred` fires with `TimeoutException` after ~12 minutes
 

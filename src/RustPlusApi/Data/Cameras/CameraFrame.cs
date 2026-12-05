@@ -24,24 +24,32 @@ public record CameraFrame
     public byte[] RayData { get; init; } = [];
 
     /// <summary>
-    /// How far the viewing player is from the camera, as a fraction (0–1) of the device's control
-    /// range; <c>0</c> when the server cannot place the viewer.
+    /// How far the player controlling the device is from it, as a fraction (0–1) of the device's
+    /// control range; <c>0</c> when no one controls it (a static CCTV camera) or the server cannot find
+    /// that player.
     /// </summary>
     public float Distance { get; init; }
 
-    /// <summary>Entities visible in this frame.</summary>
+    /// <summary>
+    /// Players near the camera that its rays have hit (within 30 m by default), placed relative to the
+    /// camera. Trees are no longer listed here: since build 27096015 they arrive cell by cell instead.
+    /// </summary>
     public IEnumerable<CameraEntity> Entities { get; init; } = [];
 
-    /// <summary>In-game time of day when the frame was captured, if reported.</summary>
+    /// <summary>
+    /// The server sky's day–night blend when the frame was rendered, if reported: <c>0</c> at night,
+    /// <c>1</c> in full daylight (<c>1</c> when the server has no sky). Not the in-game hour.
+    /// </summary>
     public float? TimeOfDay { get; init; }
 
     /// <summary>World-space position of the camera, if reported.</summary>
     public Vector3? CameraPosition { get; init; }
 
-    /// <summary>World-space rotation of the camera, if reported.</summary>
+    /// <summary>World-space rotation of the camera as Euler angles in radians, if reported.</summary>
     public Vector3? CameraRotation { get; init; }
 
-    /// <summary>World-space rotation the frame's rays were sampled with, if reported.</summary>
+    /// <summary>World-space rotation the frame's rays were sampled with, as Euler angles in radians, if
+    /// reported.</summary>
     public Vector3? SampleRotation { get; init; }
 
     /// <summary>Number of rays encoded in <see cref="RayData"/>, if reported.</summary>

@@ -122,7 +122,7 @@ public sealed class CameraController : IAsyncDisposable
     public event EventHandler<CameraRaysEventArg>? OnFrameReceived;
 
     /// <summary>Occurs when a keep-alive renewal attempt fails: the server refused the
-    /// re-subscribe (e.g. <see cref="RustPlusErrorCode.NoPlayer"/> after the camera was
+    /// re-subscribe (e.g. <see cref="RustPlusErrorCode.NotFound"/> after the camera was
     /// destroyed in game) or the client was disconnected (reported as
     /// <see cref="RustPlusErrorCode.Unknown"/> with the exception message). Without a renewal
     /// the server stops streaming, so frames going quiet after this event means the
@@ -277,7 +277,8 @@ public sealed class CameraController : IAsyncDisposable
     /// <c>Sprint</c> (take-off) only — planar movement and mouse look require being airborne.
     /// Fly gently: collisions with the ground or structures (and incoming fire) cost the drone
     /// HP; a destroyed drone fails subsequent subscribes with
-    /// <see cref="RustPlusErrorCode.NoPlayer"/>. A carried package (attached by a player) is
+    /// <see cref="RustPlusErrorCode.NotFound"/> (<see cref="RustPlusErrorCode.NoPlayer"/> on
+    /// servers before build 27096015). A carried package (attached by a player) is
     /// dropped with a <see cref="CameraButtons.FirePrimary"/> click via
     /// <see cref="PressAsync"/>.</remarks>
     /// <param name="buttons">Movement buttons to hold.</param>

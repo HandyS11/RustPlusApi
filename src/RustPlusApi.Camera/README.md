@@ -48,7 +48,7 @@ camera.OnFrameReceived += (_, frame) =>
 // AddRays throws InvalidDataException for a frame it cannot decode (the image is left as it was);
 // catch it in the handler so the exception does not reach the client's receive loop.
 
-// Raised when a renewal fails (e.g. NoPlayer after the camera was destroyed in game):
+// Raised when a renewal fails (e.g. NotFound after the camera was destroyed in game):
 camera.OnKeepAliveFailed += (_, error) => Console.WriteLine($"{error.Code} {error.Message}");
 ```
 
