@@ -141,7 +141,9 @@ request from the title, and the label decides where the change appears in the re
 | `chore`, `refactor`, `test`, `build`, `ci`, `style` | none | Internal |
 
 Add `!` after the type for a breaking change (`feat!: …`), and describe what consumers have to change
-in the template's *Breaking changes* section. The release notes are written from it.
+in the template's *Breaking changes* section. The release notes are written from it, and
+[CHANGELOG.md](CHANGELOG.md) collects every release's notes in one file. Its first section lists what
+has been merged into `develop` since the last release.
 
 CI builds the solution, runs every test on both hosts and enforces the coverage gate. SonarQube
 analyses `develop` after the merge.
