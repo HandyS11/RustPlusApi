@@ -128,6 +128,7 @@ The camera sample shows the whole flow:
 - **Cameras work again** on current servers. See [Cameras on build 27096015](#cameras-on-build-27096015).
 - **The query and camera samples accept companion-only credentials.** They required `ip` and `port` even when `serverId` was set, so a pairing without them refused to start. `ip` and `port` are now required only for a direct connection.
 - **The camera sample's capture mode** no longer spins at its deadline, printing hundreds of progress lines.
+- **The Steam login no longer leaks an unobserved task exception** when the browser closes the debugging connection while a command is being sent. The fault was only reported, never rethrown, but it reached any `TaskScheduler.UnobservedTaskException` handler the host installs.
 - **The camera docs** were checked against the decompiled server and a live one:
   - `no_player` means the server can't find the paired player's character. A destroyed camera answers `not_found`.
   - The subscribe error table lists every code, in the order the server checks them.
@@ -148,6 +149,8 @@ The camera sample shows the whole flow:
   - The code-style and naming rules and `VSTHRD202` are now build warnings, so `TreatWarningsAsErrors` fails on them ([#156](https://github.com/HandyS11/RustPlusApi/issues/156)).
   - The repository now has a contributing guide, a code of conduct and a pull request template ([#155](https://github.com/HandyS11/RustPlusApi/issues/155)).
   - A workflow labels each pull request from its Conventional Commits title, and the label picks its section in the release notes ([#155](https://github.com/HandyS11/RustPlusApi/issues/155)).
+  - That workflow now runs on `pull_request`, because GitHub blocks `pull_request_target` on public repositories. A pull request from a fork gets a read-only token, so a maintainer labels it by hand ([#171](https://github.com/HandyS11/RustPlusApi/issues/171)).
+  - The intermittent `WebSocketCdpTransportTests` failure in CI came from the Steam-login leak above, and is fixed with it ([#172](https://github.com/HandyS11/RustPlusApi/issues/172)).
   - The mock server waits for its client before broadcasting. This fixes a race in the integration tests ([#165](https://github.com/HandyS11/RustPlusApi/issues/165)).
   - This changelog ([#170](https://github.com/HandyS11/RustPlusApi/issues/170)).
 
@@ -165,6 +168,7 @@ The camera sample shows the whole flow:
 
 - fix(camera): support the build 27096015 camera protocol (view version, range-coded rays, tile sampling) ([#164](https://github.com/HandyS11/RustPlusApi/pull/164))
 - fix: let the samples accept companion-only credentials ([#166](https://github.com/HandyS11/RustPlusApi/pull/166))
+- fix(registration): observe the reply CdpSession abandons in the close race ([#172](https://github.com/HandyS11/RustPlusApi/pull/172))
 
 #### Documentation
 
@@ -184,6 +188,7 @@ The camera sample shows the whole flow:
 - build: close the analyzer and CI gaps that passed silently ([#156](https://github.com/HandyS11/RustPlusApi/pull/156))
 - test: fix the mock-server broadcast race and the SonarQube CSS smells ([#165](https://github.com/HandyS11/RustPlusApi/pull/165))
 - test(camera): golden renders of live build 27133316 frames + camera doc fixes ([#167](https://github.com/HandyS11/RustPlusApi/pull/167))
+- ci: label pull requests on pull\_request, now that GitHub blocks pull\_request\_target ([#171](https://github.com/HandyS11/RustPlusApi/pull/171))
 
 **Full Changelog**: [v2.0.0-beta.10...develop](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.10...develop)
 
