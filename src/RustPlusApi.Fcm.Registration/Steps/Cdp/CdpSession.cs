@@ -111,6 +111,15 @@ internal sealed class CdpSession : IAsyncDisposable
         finally
         {
             _pending.TryRemove(id, out _);
+            // A throw above leaves the reply unawaited, and the read loop's sweep may still fault it: it can hold the
+            // reply from before the TryRemove. Nobody would observe that fault, so it would reach
+            // TaskScheduler.UnobservedTaskException. Cancelling the reply first (with no token: nobody waits for it any
+            // more) makes the sweep's TrySetException a no-op. If the reply is already complete (awaited above, or
+            // faulted by the sweep), reading its exception marks it observed.
+            if (!reply.TrySetCanceled(CancellationToken.None))
+            {
+                _ = reply.Task.Exception;
+            }
         }
     }
 

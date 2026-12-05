@@ -1,4 +1,6 @@
 using Xunit;
+using System.Net.WebSockets;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using RustPlusApi.Fcm.Registration.Steps.Cdp;
 using RustPlusApi.Fcm.Registration.UnitTests.TestHelpers;
@@ -385,5 +387,99 @@ public class CdpSessionTests
         var both = new CdpException("m", inner);
         Assert.Same(inner, both.InnerException);
         Assert.Equal("m", both.Message);
+    }
+
+    [Fact]
+    public async Task SendAsync_ThrowsAfterTheCloseSweepFaultedItsReply_LeavesNoUnobservedTask()
+    {
+        // When the connection ends, the read loop faults every pending reply. A SendAsync that then throws (here
+        // its own send fails) never awaits its reply, and that fault used to reach UnobservedTaskException on the
+        // finalizer thread. The event is process-wide, so only a fault carrying this test's cause counts.
+        var cause = new IOException("connection lost");
+        var unobserved = new List<Exception>();
+
+        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            lock (unobserved)
+            {
+                unobserved.Add(e.Exception);
+            }
+        }
+
+        TaskScheduler.UnobservedTaskException += OnUnobserved;
+        try
+        {
+            await AbandonAReplyFaultedByTheCloseSweepAsync(cause);
+
+#pragma warning disable S1215 // Finalizers must run for UnobservedTaskException to fire at all.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+#pragma warning restore S1215
+            lock (unobserved)
+            {
+                Assert.DoesNotContain(unobserved, e => e is AggregateException aggregate
+                                                       && aggregate.InnerExceptions.Any(inner =>
+                                                           ReferenceEquals(inner.InnerException, cause)));
+            }
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+        }
+    }
+
+    /// <summary>
+    /// Runs the race in its own method, so nothing on the test's stack keeps the abandoned reply alive and the
+    /// garbage collector can finalize it.
+    /// </summary>
+    /// <param name="cause">The fault that ends the read loop, so the sweep's exception can be told apart.</param>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task AbandonAReplyFaultedByTheCloseSweepAsync(Exception cause)
+    {
+        var transport = new GatedTransport();
+        await using var session = new CdpSession(transport);
+        // Waiting before the close, this reader is woken only after the read loop has swept the pending replies.
+        var reader = session.ReadEventAsync(CancellationToken.None);
+        var send = session.SendAsync("A", null, CancellationToken.None);
+        await transport.SendStarted.Task.WaitAsync(TestTimeout);
+
+        transport.FailReceive(cause);
+        Assert.Null(await reader.WaitAsync(TestTimeout));
+        transport.FailSend();
+
+        var ex = await Assert.ThrowsAsync<CdpException>(() => send.WaitAsync(TestTimeout));
+        Assert.IsType<WebSocketException>(ex.InnerException);
+    }
+
+    /// <summary>A transport whose receive and send each wait until the test makes them fail.</summary>
+    private sealed class GatedTransport : ICdpTransport
+    {
+        private readonly TaskCompletionSource<string?> _receive =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly TaskCompletionSource<bool> _send = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Completes once a send has reached the transport.</summary>
+        public TaskCompletionSource<bool> SendStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task SendAsync(string message, CancellationToken cancellationToken)
+        {
+            SendStarted.TrySetResult(true);
+            await _send.Task.ConfigureAwait(false);
+        }
+
+        public Task<string?> ReceiveAsync(CancellationToken cancellationToken) => _receive.Task;
+
+        public ValueTask DisposeAsync() => default;
+
+        /// <summary>Ends the connection: the pending receive fails with <paramref name="cause"/>.</summary>
+        /// <param name="cause">The receive's exception.</param>
+        public void FailReceive(Exception cause) => _receive.TrySetException(cause);
+
+        /// <summary>Makes the pending send fail the way a socket does once the peer has gone.</summary>
+        public void FailSend() =>
+            _send.TrySetException(new WebSocketException("The remote party closed the WebSocket connection."));
     }
 }
