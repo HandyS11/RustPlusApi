@@ -8,10 +8,11 @@ permissions:
 # Conventional Commits title: feat and perf → enhancement, fix → bug, docs → documentation. Other types
 # (chore, refactor, test, build, ci, style) get no label and land in the Internal section.
 on:
-  # pull_request_target, not pull_request: a pull request from a fork gets a read-only token under
-  # pull_request. This job never checks out or runs the pull request's code, and reads the title only
-  # through the environment.
-  pull_request_target:
+  # pull_request, not pull_request_target. Since 2026-12-02 GitHub's default Actions policy blocks
+  # pull_request_target on public repositories: every run ended in startup_failure. The cost is pull
+  # requests from forks: under pull_request their token is read-only, so the job below skips them and
+  # the maintainer labels them by hand.
+  pull_request:
     types: [ opened, edited, reopened ]
 
 # A newer event for the same pull request (a second title edit) supersedes an older one.
@@ -21,6 +22,10 @@ concurrency:
 
 jobs:
   label:
+    # Only a branch of this repository gets a token that can write labels. Dependabot's branches pass
+    # this check, but its titles (Bump …, build(deps): …) call for no label, so its read-only token
+    # never writes.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # A normal run takes a few seconds.
     timeout-minutes: 5
