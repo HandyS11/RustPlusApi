@@ -26,6 +26,9 @@
 
     <ItemGroup>
         <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The live view version 2 recording lives with the core mapper tests; the scene replays it too. -->
+        <None Include="..\RustPlusApi.UnitTests\Fixtures\cam01-view-v2.json" Link="Fixtures\cam01-view-v2.json"
+              CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

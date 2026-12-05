@@ -78,7 +78,10 @@ Dedicated camera sample built on the **RustPlusApi.Camera** package. Interactive
 managed `CameraController` session (keep-alive, device kind detected: static / PTZ / turret /
 drone) with ASCII preview, PNG save, move & look, PTZ zoom, and turret shoot/reload
 (press+release). Renders the camera protocol of Rust server build 27096015 and later. Uses the
-same `credentials.json` format as the query app.
+same `credentials.json` format as the query app. It asks for the entity view (Rust premium;
+other accounts get rays only), lists what is in view (`v`), and saves a second PNG with the
+players and entities in view marked (`o`). Capture mode records the camera pose and players per
+frame, the views when granted, and a marked PNG, with player names redacted.
 
 ```bash
 dotnet run --project samples/RustPlus.Camera.ConsoleApp
