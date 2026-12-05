@@ -1,13 +1,10 @@
 # Changelog
 
-Every release of RustPlusApi, newest first. All six packages ship under one version, so one entry covers them all. Each entry is that release's notes from [GitHub Releases](https://github.com/HandyS11/RustPlusApi/releases). The first entry lists what has been merged into `develop` since the last release.
+Every release of RustPlusApi, newest first. All six packages ship under one version, so one entry covers them all. Each entry is that release's notes from [GitHub Releases](https://github.com/HandyS11/RustPlusApi/releases). While the next release is being prepared, an *Unreleased* entry at the top lists what has been merged into `develop` since the last one.
 
 Version 2.0.0 is in beta, and a beta can change the API of the one before it. When it does, its entry says what to change, near the top.
 
-## [2.0.0-beta.11] - Unreleased
-
-> [!NOTE]
-> Not released yet. This section collects what has been merged into `develop` since beta.10, and becomes the beta.11 release notes.
+## [2.0.0-beta.11] - 2026-12-05
 
 beta.11 gets cameras working again on Rust servers from build 27096015 onwards, and adds the **entity view** that the server gives to Rust premium accounts. **Cameras work again:** that build changed how rays are encoded and sampled and rejects the old subscribe, so every camera call failed. The library now speaks the new protocol. It was verified live on a static CCTV camera, a PTZ camera, two auto turrets and two drones. **The entity view (camera view version 2)** streams what the camera sees as entities, with prefab ids and world positions. `RustPlusApi.Camera` can now place those entities and the players on the rendered image. This release also adds the new server info (map URLs, build info) and the in-game date.
 
@@ -174,6 +171,7 @@ The camera sample shows the whole flow:
 
 - docs: add contributing guide, code of conduct, PR template and release-notes labels ([#155](https://github.com/HandyS11/RustPlusApi/pull/155))
 - docs: add a changelog ([#170](https://github.com/HandyS11/RustPlusApi/pull/170))
+- docs: add #171 and #172 to the beta.11 changelog ([#173](https://github.com/HandyS11/RustPlusApi/pull/173))
 
 #### Dependencies
 
@@ -190,7 +188,7 @@ The camera sample shows the whole flow:
 - test(camera): golden renders of live build 27133316 frames + camera doc fixes ([#167](https://github.com/HandyS11/RustPlusApi/pull/167))
 - ci: label pull requests on pull\_request, now that GitHub blocks pull\_request\_target ([#171](https://github.com/HandyS11/RustPlusApi/pull/171))
 
-**Full Changelog**: [v2.0.0-beta.10...develop](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.10...develop)
+**Full Changelog**: [v2.0.0-beta.10...v2.0.0-beta.11](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.10...v2.0.0-beta.11)
 
 ## [2.0.0-beta.10] - 2026-11-06
 
