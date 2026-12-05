@@ -19,6 +19,18 @@ public class CameraModelMapperTests
     }
 
     [Fact]
+    public void ToCameraEntity_NameNotSent_IsNull()
+    {
+        // The server sends a player's name only within 10 m of the camera.
+        var entity = new AppCameraRays.Entity
+        {
+            EntityId = 1, Type = AppCameraRays.EntityType.Player
+        };
+
+        Assert.Null(entity.ToCameraEntity().Name);
+    }
+
+    [Fact]
     public void ToCameraFrame_NullRayData_BecomesEmpty_AndNullVectorsStayNull()
     {
         var rays = new AppCameraRays

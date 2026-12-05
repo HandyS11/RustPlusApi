@@ -171,6 +171,7 @@ and the mapper's message.
 | Method | Returns | Notes |
 | --- | --- | --- |
 | `SubscribeToCameraAsync(cameraId)` | `Response<CameraInfo?>` | Starts the `OnCameraRaysReceived` stream; returns width/height/flags. |
+| `SubscribeToCameraAsync(cameraId, options)` | `Response<CameraInfo?>` | Same, asking for a view version (`CameraViewVersion.Entities` adds `OnCameraViewReceived`, Rust premium only) and optionally skipping rays. `CameraInfo.Version` is what the server granted. |
 | `SendCameraInputAsync(buttons, mouseDeltaX, mouseDeltaY)` | `Response` | Sends movement/action input to the subscribed camera. |
 | `UnsubscribeFromCameraAsync()` | `Response` | Stops the camera stream. |
 
@@ -210,6 +211,7 @@ The complete set of public events across `RustPlusSocket` and `RustPlus`:
 | `OnTeamChanged` | `TeamChangedEventArg` | The team snapshot changed (members, map notes, leader, …); carries the triggering `PlayerId`. |
 | `OnClanChanged` | `ClanChangedEventArg` | The clan snapshot changed (roles, members, MOTD, …). |
 | `OnCameraRaysReceived` | `CameraRaysEventArg` | A camera frame broadcast arrived for the subscribed camera. |
+| `OnCameraViewReceived` | `CameraViewEventArg` | The entities in the subscribed camera's view arrived (view version 2, Rust premium only). |
 
 > [!NOTE]
 > To receive `OnEntityChanged`, `OnSmartDeviceTriggered` or `OnStorageMonitorTriggered` broadcasts

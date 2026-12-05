@@ -23,7 +23,7 @@ public sealed record CameraInfo
 
     /// <summary>
     /// Camera view version the server granted: <c>1</c> for ray data and trees, <c>2</c> for those
-    /// plus the entities in view (Rust+ premium subscribers only). <see langword="null"/> if the server
+    /// plus the entities in view (Rust premium subscribers only). <see langword="null"/> if the server
     /// is too old to report it.
     /// </summary>
     public uint? Version { get; init; }

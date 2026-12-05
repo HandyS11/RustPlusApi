@@ -20,7 +20,7 @@ namespace RustPlusApi.Camera.UnitTests;
 /// loudly here instead of silently passing against a stub that returns defaults.</remarks>
 internal sealed class FakeRustPlus : IRustPlus
 {
-    /// <summary>Camera info handed back by a successful <see cref="SubscribeToCameraAsync"/>.</summary>
+    /// <summary>Camera info handed back by a successful <see cref="SubscribeToCameraAsync(string, CancellationToken)"/>.</summary>
     internal static readonly CameraInfo DroneInfo = new()
     {
         Width = 100,
@@ -31,7 +31,7 @@ internal sealed class FakeRustPlus : IRustPlus
     private int _subscribeCount;
     private int _unsubscribeCount;
 
-    /// <summary>Invoked by every <see cref="SubscribeToCameraAsync"/> call, with the 1-based call
+    /// <summary>Invoked by every <see cref="SubscribeToCameraAsync(string, CancellationToken)"/> call, with the 1-based call
     /// number, so a test can succeed once and then fail or throw on renewal.</summary>
     internal Func<int, CancellationToken, Task<Response<CameraInfo?>>> OnSubscribe { get; set; } =
         static (_, _) => Task.FromResult(new Response<CameraInfo?>
@@ -62,6 +62,12 @@ internal sealed class FakeRustPlus : IRustPlus
     public Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
         CancellationToken cancellationToken = default) =>
         OnSubscribe(Interlocked.Increment(ref _subscribeCount), cancellationToken);
+
+    /// <inheritdoc/>
+    /// <remarks>Not implemented yet: no controller path asks for a view version.</remarks>
+    public Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
+        CameraSubscribeOptions options,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <inheritdoc/>
     public Task<Response> UnsubscribeFromCameraAsync(CancellationToken cancellationToken = default)
@@ -199,6 +205,9 @@ internal sealed class FakeRustPlus : IRustPlus
     // raised, and every non-camera call throws so a controller change that starts using one fails
     // loudly here rather than passing against a stub that quietly returns a default.
 #pragma warning disable CS0067 // deliberately never raised: nothing under test subscribes to these
+
+    /// <inheritdoc/>
+    public event EventHandler<CameraViewEventArg>? OnCameraViewReceived;
 
     /// <inheritdoc/>
     public event EventHandler<SmartDeviceEventArg>? OnSmartDeviceTriggered;

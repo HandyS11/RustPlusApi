@@ -241,6 +241,82 @@ public static class MockResponses
             }
         };
 
+    /// <summary>
+    /// A camera-view broadcast (view version 2), for testing <c>OnCameraViewReceived</c>: a full
+    /// snapshot with an armed player and a stone wall, plus one removed entity.
+    /// </summary>
+    public static AppBroadcast CameraViewBroadcast() =>
+        new()
+        {
+            CameraView = new AppCameraView
+            {
+                VerticalFov = 65f,
+                CameraPosition = new Vector3
+                {
+                    X = 10, Y = 20, Z = 30
+                },
+                CameraRotation = new Vector3
+                {
+                    X = 0, Y = 1.5f, Z = 0
+                },
+                Hour = 13.5f,
+                AllEntities = true,
+                RemovedEntities = [77],
+                VisibleEntities =
+                {
+                    new AppCameraView.VisibleEntity
+                    {
+                        EntityId = 101,
+                        PrefabId = 4108440852,
+                        Position = new Vector3
+                        {
+                            X = 12, Y = 20, Z = 35
+                        },
+                        Rotation = new Vector3
+                        {
+                            X = 0, Y = 270, Z = 0
+                        },
+                        Name = "Survivor",
+                        Player = new AppCameraView.VisiblePlayer
+                        {
+                            Pose = AppCameraView.PlayerPose.Ducked,
+                            Wearings = [-1022661119, 1751045826],
+                            WearingParts = [0x80000012, 0],
+                            BodyParts = [11, 22, 33],
+                            SkinSet = 44,
+                            LookPitch = -12f,
+                            Held = new AppCameraView.HeldItem
+                            {
+                                PrefabId = 1001,
+                                Flags = 4,
+                                Attachments =
+                                {
+                                    new AppCameraView.HeldAttachment
+                                    {
+                                        PrefabId = 2002,
+                                        Position = new Vector3
+                                        {
+                                            X = 0, Y = 0.1f, Z = 0.3f
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    new AppCameraView.VisibleEntity
+                    {
+                        EntityId = 102,
+                        PrefabId = 3003,
+                        Position = new Vector3
+                        {
+                            X = 15, Y = 20, Z = 40
+                        },
+                        Grade = 2
+                    }
+                }
+            }
+        };
+
     public static AppInfo SampleInfo() => new()
     {
         Name = "Mock Rust Server",

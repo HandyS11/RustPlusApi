@@ -43,6 +43,10 @@ public interface IRustPlus : IRustPlusSocket
     /// <summary>Raised when a camera rays broadcast is received for the subscribed camera.</summary>
     event EventHandler<CameraRaysEventArg>? OnCameraRaysReceived;
 
+    /// <summary>Raised when the entities in the subscribed camera's view are received: only for a
+    /// subscription granted <see cref="CameraViewVersion.Entities"/> (Rust premium).</summary>
+    event EventHandler<CameraViewEventArg>? OnCameraViewReceived;
+
     /// <summary>Checks whether the player is subscribed to push notifications from a smart alarm.</summary>
     /// <param name="alarmId">Entity ID of the smart alarm.</param>
     /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
@@ -80,10 +84,21 @@ public interface IRustPlus : IRustPlusSocket
     /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
     Task<Response<NexusAuth?>> GetNexusAuthAsync(string appKey, CancellationToken cancellationToken = default);
 
-    /// <summary>Subscribes to a camera's ray stream and returns its info.</summary>
+    /// <summary>Subscribes to a camera's ray stream (view version <see cref="CameraViewVersion.Rays"/>)
+    /// and returns its info.</summary>
     /// <param name="cameraId">In-game identifier of the camera entity.</param>
     /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
     Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId, CancellationToken cancellationToken = default);
+
+    /// <summary>Subscribes to a camera with the given view version and ray-stream choice, and returns its
+    /// info. <see cref="CameraInfo.Version"/> reports the view version the server granted.</summary>
+    /// <param name="cameraId">In-game identifier of the camera entity.</param>
+    /// <param name="options">The view version to ask for and whether to skip the ray stream.</param>
+    /// <param name="cancellationToken">A token to observe for cancellation requests.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    Task<Response<CameraInfo?>> SubscribeToCameraAsync(string cameraId,
+        CameraSubscribeOptions options,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Sends movement / action input to the currently subscribed camera.</summary>
     /// <param name="buttons">Bitmask of buttons to press.</param>
