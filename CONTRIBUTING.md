@@ -131,7 +131,8 @@ Each month the ProtoRefresh workflow compares the proto with the latest server a
 
 Give the pull request a [Conventional Commits](https://www.conventionalcommits.org/) title, such as
 `feat(camera): add LookAsync` or `fix: map clan timestamps as milliseconds`. A workflow labels the pull
-request from the title, and the label decides where the change appears in the release notes:
+request from the title, and the label decides where the change appears in the release notes. A pull
+request from a fork is labelled by the maintainer instead, because its workflow token can't write labels:
 
 | Title type | Label | Release-notes section |
 |---|---|---|
