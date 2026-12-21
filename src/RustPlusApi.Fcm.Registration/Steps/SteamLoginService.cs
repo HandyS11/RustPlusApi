@@ -36,10 +36,13 @@ public sealed class SteamLoginService(int port = 3000)
     /// <summary>Instructions for obtaining the Rust+ login redirect by hand, for hosts that cannot
     /// capture it automatically.</summary>
     public const string PasteInstructions =
-        "Open the login address in any browser and sign in to Steam. Then open the browser's developer tools (F12), "
-        + "go to the Network panel, and find the last request whose name starts with app?returnUrl=rust-plus. "
-        + "Copy the value of its Location response header: it starts with rust-plus://rust-auth-session. "
-        + "On Windows, first switch the developer tools to a non-Windows user agent, otherwise Facepunch answers \"Login Failed\".";
+        "Open the login address in Chrome or Edge and press F12 for the developer tools. In the Network panel, tick "
+        + "\"Keep log\" (\"Preserve log\" in older versions). Then make the browser report a phone, otherwise "
+        + "Facepunch sends it to its website: open Network conditions (the icon next to the throttling menu), untick "
+        + "\"Use browser default\" under User agent and pick the Chrome Android Mobile preset. Sign in to Steam once. "
+        + "When it works, nothing visible happens: in the Network panel, right-click the failed request named "
+        + "rust-auth-session?steamId=..., choose Copy > Copy URL and paste that address. "
+        + "It starts with rust-plus://rust-auth-session.";
 
     private const string BrowserRejectedMessage = "The browser rejected a debugging command during the Steam login.";
 
@@ -164,9 +167,10 @@ public sealed class SteamLoginService(int port = 3000)
 
     /// <summary>Builds the Facepunch login URL that redirects back to <paramref name="returnUrl"/>
     /// with <c>steamId</c> and <c>token</c> appended as query parameters.</summary>
-    /// <param name="returnUrl">Where Facepunch should send the browser after the Steam sign-in: an absolute URL, or a
-    /// path on Facepunch's own site such as <see cref="RegistrationConstants.RustPlusAppReturnUrl"/>, which the
-    /// library itself uses.</param>
+    /// <param name="returnUrl">Where Facepunch should send the browser after the Steam sign-in: a path on Facepunch's
+    /// own site such as <see cref="RegistrationConstants.RustPlusAppReturnUrl"/>, which the library itself uses.
+    /// Since October 2026 Facepunch no longer follows any other address (yours included): the browser ends on the
+    /// Rust+ website instead, and nothing comes back.</param>
     /// <exception cref="ArgumentException">Thrown when <paramref name="returnUrl"/> is blank.</exception>
 #pragma warning disable CA1055, CA1054 // Return and parameter types must be string to match the callback parsing contract
     public static string BuildLoginUrl(string returnUrl) =>
