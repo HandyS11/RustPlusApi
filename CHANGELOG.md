@@ -4,10 +4,7 @@ Every release of RustPlusApi, newest first. All six packages ship under one vers
 
 Version 2.0.0 is in beta, and a beta can change the API of the one before it. When it does, its entry says what to change, near the top.
 
-## [2.0.0-beta.12] - Unreleased
-
-> [!NOTE]
-> Not released yet. This section collects what has been merged into `develop` since beta.11, and becomes the beta.12 release notes.
+## [2.0.0-beta.12] - 2026-12-21
 
 beta.12 gets the Steam login working again. Around 19 December 2026 Facepunch began handing the Rust+ token to phone browsers only, so `RegisterWithRustPlusAsync` failed on every desktop with beta.10 and beta.11 ([#177](https://github.com/HandyS11/RustPlusApi/issues/177)).
 
@@ -45,13 +42,14 @@ dotnet add package RustPlusApi.Fcm.Registration --version 2.0.0-beta.12
 #### Documentation
 
 - docs: mark beta.11 as released in the changelog ([#174](https://github.com/HandyS11/RustPlusApi/pull/174))
+- docs: complete the beta.12 changelog for release ([#179](https://github.com/HandyS11/RustPlusApi/pull/179))
 
 #### Dependencies
 
 - Bump the nuget group with 16 updates ([#175](https://github.com/HandyS11/RustPlusApi/pull/175))
 - Bump the nuget group with 5 updates ([#176](https://github.com/HandyS11/RustPlusApi/pull/176))
 
-**Full Changelog**: [v2.0.0-beta.11...develop](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.11...develop)
+**Full Changelog**: [v2.0.0-beta.11...v2.0.0-beta.12](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.11...v2.0.0-beta.12)
 
 ## [2.0.0-beta.11] - 2026-12-05
 
@@ -1334,7 +1332,7 @@ await rustPlus.GetInfoAsync(message =>
 
 **Full Changelog**: [commits up to 1.0.1](https://github.com/HandyS11/RustPlusApi/commits/1.0.1)
 
-[2.0.0-beta.12]: https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.11...develop
+[2.0.0-beta.12]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.12
 [2.0.0-beta.11]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.11
 [2.0.0-beta.10]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.10
 [2.0.0-beta.9]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.9
