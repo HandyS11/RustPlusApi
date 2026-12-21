@@ -29,6 +29,29 @@ dotnet add package RustPlusApi.Fcm.Registration --version 2.0.0-beta.12
 
 - Facepunch never calls back to a third-party application: it follows only its own return addresses. `SteamLoginService.BuildLoginUrl` no longer suggests passing an absolute address of your own, because the browser ends on the Rust+ website instead.
 - The troubleshooting guide now explains the companion socket's handshake errors: 403 is an invalid or expired auth token, and 404 is a server id Facepunch doesn't know.
+- Shipped dependencies:
+  - protobuf-net 3.4.52 (was 3.4.51).
+  - `Microsoft.Bcl.AsyncInterfaces`, `Microsoft.Extensions.*`, `System.Text.Json` and `System.Threading.Channels` 10.0.16 (were 10.0.15). `System.Text.Json` 10.0.16 fixes two .NET denial-of-service advisories, [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89), which affect every 10.0 version up to 10.0.15. Only the netstandard2.0 builds of `RustPlusApi.Fcm` and `RustPlusApi.Fcm.Registration` take it as a package. On net10.0 it comes with the runtime, so keep the runtime updated.
+  - SixLabors.ImageSharp stays at 2.1.13.
+
+---
+
+### What's Changed
+
+#### Fixes
+
+- fix(registration): report the login browser as Android, now that Facepunch hands the token only to phones ([#178](https://github.com/HandyS11/RustPlusApi/pull/178))
+
+#### Documentation
+
+- docs: mark beta.11 as released in the changelog ([#174](https://github.com/HandyS11/RustPlusApi/pull/174))
+
+#### Dependencies
+
+- Bump the nuget group with 16 updates ([#175](https://github.com/HandyS11/RustPlusApi/pull/175))
+- Bump the nuget group with 5 updates ([#176](https://github.com/HandyS11/RustPlusApi/pull/176))
+
+**Full Changelog**: [v2.0.0-beta.11...develop](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.11...develop)
 
 ## [2.0.0-beta.11] - 2026-12-05
 
