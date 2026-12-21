@@ -4,6 +4,32 @@ Every release of RustPlusApi, newest first. All six packages ship under one vers
 
 Version 2.0.0 is in beta, and a beta can change the API of the one before it. When it does, its entry says what to change, near the top.
 
+## [2.0.0-beta.12] - Unreleased
+
+> [!NOTE]
+> Not released yet. This section collects what has been merged into `develop` since beta.11, and becomes the beta.12 release notes.
+
+beta.12 gets the Steam login working again. Around 19 December 2026 Facepunch began handing the Rust+ token to phone browsers only, so `RegisterWithRustPlusAsync` failed on every desktop with beta.10 and beta.11 ([#177](https://github.com/HandyS11/RustPlusApi/issues/177)).
+
+### Upgrading from beta.11
+
+No API changes. Update the packages you use together:
+
+```sh
+dotnet add package RustPlusApi.Fcm.Registration --version 2.0.0-beta.12
+# …and any other RustPlusApi.* package you reference
+```
+
+### Fixed
+
+- **The Steam login works again on Windows, Linux and macOS.** Facepunch's last step (`/app`) now sends the `rust-plus://rust-auth-session?steamId=…&token=…` redirect only when the browser's user agent names Android or iOS. Every desktop browser gets a page that sends it on to the Rust+ website instead. beta.11 therefore failed with "Facepunch refused the Steam login at its last step…": on Windows the message adds "although the browser was reported as non-Windows", because the old workaround reported Windows browsers as Linux. On those `/app` requests only, the library now reports its browser as Android Chrome on every OS, rewriting the `User-Agent`, `Sec-CH-UA-Platform` and `Sec-CH-UA-Mobile` headers. If Facepunch changes its check again, the refusal ends "although the browser was reported as Android".
+- **The paste fallback works again.** `SteamLoginService.PasteInstructions` now tells the user to set the browser's user agent to a phone, keep the network log, and sign in once. Nothing visible happens when the sign-in works. The user then copies the URL of the failed `rust-auth-session?steamId=…` request. The old steps (a non-Windows user agent, then the `Location` header) no longer lead to an address.
+
+### Notes
+
+- Facepunch never calls back to a third-party application: it follows only its own return addresses. `SteamLoginService.BuildLoginUrl` no longer suggests passing an absolute address of your own, because the browser ends on the Rust+ website instead.
+- The troubleshooting guide now explains the companion socket's handshake errors: 403 is an invalid or expired auth token, and 404 is a server id Facepunch doesn't know.
+
 ## [2.0.0-beta.11] - 2026-12-05
 
 beta.11 gets cameras working again on Rust servers from build 27096015 onwards, and adds the **entity view** that the server gives to Rust premium accounts. **Cameras work again:** that build changed how rays are encoded and sampled and rejects the old subscribe, so every camera call failed. The library now speaks the new protocol. It was verified live on a static CCTV camera, a PTZ camera, two auto turrets and two drones. **The entity view (camera view version 2)** streams what the camera sees as entities, with prefab ids and world positions. `RustPlusApi.Camera` can now place those entities and the players on the rendered image. This release also adds the new server info (map URLs, build info) and the in-game date.
@@ -1285,7 +1311,8 @@ await rustPlus.GetInfoAsync(message =>
 
 **Full Changelog**: [commits up to 1.0.1](https://github.com/HandyS11/RustPlusApi/commits/1.0.1)
 
-[2.0.0-beta.11]: https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.10...develop
+[2.0.0-beta.12]: https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.11...develop
+[2.0.0-beta.11]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.11
 [2.0.0-beta.10]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.10
 [2.0.0-beta.9]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.9
 [2.0.0-beta.8]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.8

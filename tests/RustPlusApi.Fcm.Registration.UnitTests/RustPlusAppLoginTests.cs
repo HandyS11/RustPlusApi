@@ -19,6 +19,9 @@ public class RustPlusAppLoginTests
     private const string WindowsUa =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36";
 
+    private const string AndroidUa =
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/150.0.0.0 Mobile Safari/537.36";
+
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(20);
 
     private static string RequestPaused(string id, string url, JsonObject? headers = null) =>
@@ -96,6 +99,9 @@ public class RustPlusAppLoginTests
     private static List<string> Methods(FakeCdpTransport transport) =>
         [.. transport.Sent.Select(c => (string)c["method"]!)];
 
+    private static List<(string Name, string Value)> Headers(JsonObject continueParams) =>
+        [.. ((JsonArray)continueParams["headers"]!).Select(h => ((string)h!["name"]!, (string)h["value"]!))];
+
     private static async Task<SteamLoginResult> RunAsync(FakeCdpTransport transport)
     {
         await using var session = new CdpSession(transport);
@@ -125,11 +131,14 @@ public class RustPlusAppLoginTests
     }
 
     [Fact]
-    public async Task RunAsync_WindowsRequest_RewritesUserAgentAndPlatformOnly()
+    public async Task RunAsync_DesktopRequest_ReportsAndroidInUserAgentAndClientHintsOnly()
     {
         var headers = new JsonObject
         {
-            ["User-Agent"] = WindowsUa, ["sec-ch-ua-platform"] = "\"Windows\"", ["Cookie"] = "c=1",
+            ["User-Agent"] = WindowsUa,
+            ["sec-ch-ua-platform"] = "\"Windows\"",
+            ["sec-ch-ua-mobile"] = "?0",
+            ["Cookie"] = "c=1",
         };
         var transport = Script(RequestPaused("r1", AppUrl, headers), FinalRedirect());
 
@@ -139,13 +148,29 @@ public class RustPlusAppLoginTests
         Assert.Equal("Fetch.continueRequest", (string)command["method"]!);
         var sent = (JsonObject)command["params"]!;
         Assert.Equal("r1", (string)sent["requestId"]!);
-        var list = ((JsonArray)sent["headers"]!).Select(h => ((string)h!["name"]!, (string)h["value"]!)).ToList();
         Assert.Equal(
             [
-                ("User-Agent", UserAgentRewriter.ToNonWindows(WindowsUa)), ("sec-ch-ua-platform", "\"Linux\""),
+                ("User-Agent", AndroidUa), ("sec-ch-ua-platform", "\"Android\""), ("sec-ch-ua-mobile", "?1"),
                 ("Cookie", "c=1")
             ],
-            list);
+            Headers(sent));
+    }
+
+    [Theory]
+    [InlineData("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36")]
+    [InlineData("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36")]
+    public async Task RunAsync_LinuxOrMacRequest_IsAlsoReportedAsAndroid(string desktopUa)
+    {
+        // Since December 2026 Facepunch refuses every desktop OS at /app, not only Windows.
+        var headers = new JsonObject
+        {
+            ["User-Agent"] = desktopUa
+        };
+        var transport = Script(RequestPaused("r1", AppUrl, headers), FinalRedirect());
+
+        await RunAsync(transport);
+
+        Assert.Equal([("User-Agent", AndroidUa)], Headers((JsonObject)transport.Sent[2]["params"]!));
     }
 
     [Fact]
@@ -159,17 +184,16 @@ public class RustPlusAppLoginTests
 
         await RunAsync(transport);
 
-        var list = ((JsonArray)transport.Sent[2]["params"]!["headers"]!)
-            .Select(h => ((string)h!["name"]!, (string)h["value"]!)).ToList();
-        Assert.Equal([("User-Agent", UserAgentRewriter.ToNonWindows(WindowsUa)), ("X-Empty", "")], list);
+        Assert.Equal([("User-Agent", AndroidUa), ("X-Empty", "")], Headers((JsonObject)transport.Sent[2]["params"]!));
     }
 
     [Fact]
-    public async Task RunAsync_NonWindowsRequest_ContinuesWithoutHeaders()
+    public async Task RunAsync_MobileRequest_ContinuesWithoutHeaders()
     {
         var headers = new JsonObject
         {
-            ["User-Agent"] = "Mozilla/5.0 (X11; Linux x86_64) Chrome/150"
+            ["User-Agent"] = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/150 Mobile Safari/537.36",
+            ["sec-ch-ua-platform"] = "\"Android\"",
         };
         var transport = Script(RequestPaused("r1", AppUrl, headers), FinalRedirect());
 
@@ -177,6 +201,20 @@ public class RustPlusAppLoginTests
 
         Assert.Equal("""{"requestId":"r1"}""", transport.Sent[2]["params"]!.ToJsonString());
         Assert.Equal("Fetch.continueRequest", (string)transport.Sent[2]["method"]!);
+    }
+
+    [Fact]
+    public async Task RunAsync_RequestWithoutUserAgent_ContinuesWithoutHeaders()
+    {
+        var headers = new JsonObject
+        {
+            ["sec-ch-ua-platform"] = "\"Windows\"", ["Cookie"] = "c=1"
+        };
+        var transport = Script(RequestPaused("r1", AppUrl, headers), FinalRedirect());
+
+        await RunAsync(transport);
+
+        Assert.Equal("""{"requestId":"r1"}""", transport.Sent[2]["params"]!.ToJsonString());
     }
 
     [Fact]
@@ -285,13 +323,13 @@ public class RustPlusAppLoginTests
         var ex = await RunFailsAsync(transport);
 
         Assert.StartsWith("Facepunch refused the Steam login at its last step", ex.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("reported as non-Windows", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("reported as Android", ex.Message, StringComparison.Ordinal);
         Assert.Equal("Fetch.continueRequest", (string)transport.Sent[^1]["method"]!);
         Assert.Equal(["Fetch.enable", "Page.navigate", "Fetch.continueRequest"], Methods(transport));
     }
 
     [Fact]
-    public async Task RunAsync_AppAnswersPageAfterWindowsRewrite_MentionsNonWindows()
+    public async Task RunAsync_AppAnswersPageAfterRewrite_SaysTheBrowserWasReportedAsAndroid()
     {
         var headers = new JsonObject
         {
@@ -301,8 +339,9 @@ public class RustPlusAppLoginTests
 
         var ex = await RunFailsAsync(transport);
 
-        Assert.StartsWith("Facepunch refused the Steam login at its last step", ex.Message, StringComparison.Ordinal);
-        Assert.Contains("reported as non-Windows", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            "Facepunch refused the Steam login at its last step (it answered with a page instead of the sign-in redirect), although the browser was reported as Android. Facepunch may have changed its login.",
+            ex.Message);
     }
 
     [Fact]
@@ -339,7 +378,7 @@ public class RustPlusAppLoginTests
     [InlineData("https://companion-rust.facepunch.com/app.js")]
     [InlineData("https://companion-rust.facepunch.com/application/x")]
     [InlineData("not a url")]
-    public async Task RunAsync_WindowsRequestOutsideTheAppPath_IsContinuedUntouched(string address)
+    public async Task RunAsync_DesktopRequestOutsideTheAppPath_IsContinuedUntouched(string address)
     {
         var headers = new JsonObject
         {
@@ -350,7 +389,7 @@ public class RustPlusAppLoginTests
         var ex = await RunFailsAsync(transport);
 
         Assert.Equal("""{"requestId":"r1"}""", transport.Sent[2]["params"]!.ToJsonString());
-        // No rewrite happened, so the refusal does not claim the browser was reported as non-Windows.
+        // No rewrite happened, so the refusal does not claim the browser was reported as Android.
         Assert.Equal(
             "Facepunch refused the Steam login at its last step (it answered with a page instead of the sign-in redirect). Facepunch may have changed its login.",
             ex.Message);

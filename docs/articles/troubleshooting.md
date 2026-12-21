@@ -31,6 +31,24 @@ Facepunch's old relay (`/game/{ip}/{port}`) now rejects every connection with HT
 See [Getting Started](getting-started.md) for the full connection example and [Credentials](credentials.md)
 for how to obtain the correct port from the pairing notification.
 
+## The companion socket refuses the connection (HTTP 403 or 404)
+
+**Symptom:** `ConnectAsync` on a `CompanionConnection` throws `WebSocketException`: "The server
+returned status code '403' when status code '101' was expected." (or `'404'`).
+
+**Cause:** Facepunch's companion host checks the auth token first, then the server id:
+
+| Status | Meaning |
+| --- | --- |
+| 403 | The auth token is not valid: mistyped, not a Rust+ auth token, or expired. It expires 14 days after the Steam login. |
+| 404 | The auth token is valid, but Facepunch knows no server with that id. |
+
+**Fix:** for 403, sign in again (`RegisterWithRustPlusAsync` or `SteamLoginService.LoginAsync`) and
+pass the new `SteamLoginResult.Token`. The player token, the FCM token and the Expo token are not
+auth tokens. For 404, pass the `ServerPairing.ServerId` from that server's pairing notification;
+pair again in game if unsure. If the handshake fails with any other status, open an issue with the
+exact message.
+
 ## The pairing notification never arrives
 
 **Symptom:** You paired in game but `PairingListener.WaitForServerPairingAsync` (or
@@ -67,12 +85,15 @@ it. Firefox-only machines, Snap browsers (detected and skipped), and headless ho
 SSH, WSL without a browser) cannot be driven.
 
 **Fix:** either install a supported browser, or point `SteamLoginOptions.BrowserPath` at an
-absolute browser path, or use the paste fallback: open the login address in any browser, sign in to
-Steam, open the developer tools (F12) Network panel, find the last request whose name starts with
-`app?returnUrl=rust-plus`, and paste the value of its `Location` response header (it starts with
-`rust-plus://rust-auth-session`). On Windows, first switch the developer tools to a non-Windows user
-agent. In your own code, supply `FcmRegistration.SteamLoginOptions.ReadPastedAddress` to receive the
-pasted line; see [Credentials — how the Steam login works](credentials.md#how-the-steam-login-works).
+absolute browser path, or use the paste fallback: in Chrome or Edge, tick **Keep log** in the
+developer tools' Network panel, make the browser report a phone (Network conditions, **Chrome —
+Android Mobile**), sign in to Steam once, then copy the URL of the failed request named
+`rust-auth-session?steamId=…` (it starts with `rust-plus://rust-auth-session`). Nothing visible
+happens when the sign-in works. Facepunch never calls back to your own application, so the address
+has to be carried over by hand. In your own code, supply
+`FcmRegistration.SteamLoginOptions.ReadPastedAddress` to receive the pasted line; see
+[Credentials — when there is no browser to drive](credentials.md#when-there-is-no-browser-to-drive)
+for the steps.
 
 ## "Facepunch refused the Steam login" during the Steam login
 
@@ -80,20 +101,24 @@ pasted line; see [Credentials — how the Steam login works](credentials.md#how-
 one of these messages:
 
 - "Facepunch refused the Steam login at its last step (it answered with a page instead of the
-  sign-in redirect). Facepunch may have changed its login." On Windows it can instead read
-  "…, although the browser was reported as non-Windows. Facepunch may have changed its login."
+  sign-in redirect). Facepunch may have changed its login." It can instead read "…, although the
+  browser was reported as Android. Facepunch may have changed its login." (2.0.0-beta.10 and beta.11
+  say "non-Windows" there.)
 - "Facepunch showed its Login Failed page (reason: …). Start the login again."
 - "Facepunch answered HTTP … at its last step."
 
-**Cause:** Facepunch refused the login. Behind the first message is Facepunch's "Login Failed"
-page, which the window shows only for a moment before the library closes it. Facepunch appears to
-block Windows browsers deliberately, so on Windows the library reports a non-Windows browser to it
-on the `/app` steps; that workaround may stop working when Facepunch changes its check (the
-"reported as non-Windows" wording means exactly that). If the reason is `cancelled`, the login did
-not complete (for example a Steam sign-in that was abandoned).
+**Cause:** Facepunch refused the login. Behind the first message is a page Facepunch shows instead
+of the token redirect, which the window shows only for a moment before the library closes it. Since
+December 2026 Facepunch hands the token only to phone browsers (Android or iOS), so the library
+reports its browser as Android Chrome on the `/app` steps. **2.0.0-beta.10 and beta.11 predate that
+change: they fail on every desktop with these messages.** The "reported as Android" wording means
+the workaround no longer gets past Facepunch's check. If the reason is `cancelled`, the login did
+not complete (for example a Steam sign-in that was abandoned, or a second sign-in started before the
+first one finished).
 
-**Fix:** run the registration again from the beginning; a `cancelled` login cannot be resumed. If it
-keeps failing on Windows, use the paste fallback described above, and report it.
+**Fix:** upgrade to a version with the Android workaround, then run the registration again from the
+beginning; a `cancelled` login cannot be resumed. If it still fails, use the paste fallback described
+above, and report it.
 
 ## "The browser window was closed before the Steam login finished."
 

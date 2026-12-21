@@ -8,9 +8,10 @@ namespace RustPlusApi.Fcm.Registration.Steps.Browser;
 
 /// <summary>
 /// Drives one Rust+ companion login over an already-connected DevTools session. Facepunch ends the login
-/// with <c>/app</c> answering <c>302 Location: rust-plus://rust-auth-session?steamId=…&amp;token=…</c>; the
-/// token is read from that redirect and the browser is handed a small "Done" page instead, so it never
-/// navigates to <c>rust-plus:</c> (which would launch the official Rust+ desktop app).
+/// with <c>/app</c> answering <c>302 Location: rust-plus://rust-auth-session?steamId=…&amp;token=…</c>, but only
+/// to a browser whose user agent names Android or iOS, so the <c>/app</c> requests of this desktop browser are
+/// reported as Android Chrome. The token is read from that redirect and the browser is handed a small "Done" page
+/// instead, so it never navigates to <c>rust-plus:</c> (which would launch the official Rust+ desktop app).
 /// </summary>
 internal static class RustPlusAppLogin
 {
@@ -52,7 +53,7 @@ internal static class RustPlusAppLogin
             ["url"] = loginUrl
         }, cancellationToken).ConfigureAwait(false);
 
-        var rewroteWindowsUserAgent = false;
+        var rewroteUserAgent = false;
         while (true)
         {
             var evt = await session.ReadEventAsync(cancellationToken).ConfigureAwait(false)
@@ -70,12 +71,12 @@ internal static class RustPlusAppLogin
             }
 
             // The /app* pattern also matches resources such as /app.js or /apple-touch-icon.png; only /app itself is
-            // Facepunch's last step, the one to rewrite the user agent for and to judge the answer of.
+            // Facepunch's last step, the one to report as Android and to judge the answer of.
             var isAppStep = IsAppStep(url);
             if (paused["responseStatusCode"] is JsonValue statusValue && statusValue.TryGetValue(out int status))
             {
                 var result = await HandleResponseAsync(session, requestId, status, paused["responseHeaders"],
-                        isAppStep, rewroteWindowsUserAgent, cancellationToken)
+                        isAppStep, rewroteUserAgent, cancellationToken)
                     .ConfigureAwait(false);
                 if (result is not null)
                 {
@@ -100,7 +101,7 @@ internal static class RustPlusAppLogin
                     .ConfigureAwait(false);
                 if (rewrote)
                 {
-                    rewroteWindowsUserAgent = true;
+                    rewroteUserAgent = true;
                 }
             }
         }
@@ -123,14 +124,15 @@ internal static class RustPlusAppLogin
         JsonNode? requestHeaders,
         CancellationToken cancellationToken)
     {
-        // Continues a request-stage pause, replacing only the user agent and platform hint when the
-        // browser says Windows. Returns whether it rewrote.
+        // Continues a request-stage pause, replacing only the user agent and its client hints when the browser
+        // does not already say Android or iOS: Facepunch hands the token to those alone. Returns whether it rewrote.
         var parameters = new JsonObject
         {
             [RequestIdKey] = requestId
         };
         var rewrite = requestHeaders is JsonObject headers &&
-                      UserAgentRewriter.SaysWindows(HeaderValue(headers, "user-agent"));
+                      HeaderValue(headers, "user-agent") is { Length: > 0 } userAgent &&
+                      !UserAgentRewriter.NamesMobileOs(userAgent);
         if (rewrite)
         {
             parameters["headers"] = RewriteHeaders((JsonObject)requestHeaders!);
@@ -149,11 +151,15 @@ internal static class RustPlusAppLogin
             var value = header.Value?.ToString() ?? string.Empty;
             if (name.Equals("user-agent", StringComparison.OrdinalIgnoreCase))
             {
-                value = UserAgentRewriter.ToNonWindows(value);
+                value = UserAgentRewriter.ToAndroid(value);
             }
             else if (name.Equals("sec-ch-ua-platform", StringComparison.OrdinalIgnoreCase))
             {
-                value = UserAgentRewriter.NonWindowsPlatformHint;
+                value = UserAgentRewriter.AndroidPlatformHint;
+            }
+            else if (name.Equals("sec-ch-ua-mobile", StringComparison.OrdinalIgnoreCase))
+            {
+                value = UserAgentRewriter.MobileHint;
             }
 
             rewritten.Add(new JsonObject
@@ -171,7 +177,7 @@ internal static class RustPlusAppLogin
         int status,
         JsonNode? responseHeaders,
         bool isAppStep,
-        bool rewroteWindowsUserAgent,
+        bool rewroteUserAgent,
         CancellationToken cancellationToken)
     {
         // Handles a response-stage pause. Returns the result for the final redirect, null to keep waiting, and
@@ -206,9 +212,9 @@ internal static class RustPlusAppLogin
                 $"Facepunch answered HTTP {status.ToString(CultureInfo.InvariantCulture)} at its last step.");
         }
 
-        throw new InvalidOperationException(rewroteWindowsUserAgent
+        throw new InvalidOperationException(rewroteUserAgent
             ? RefusalMessage +
-              " (it answered with a page instead of the sign-in redirect), although the browser was reported as non-Windows. Facepunch may have changed its login."
+              " (it answered with a page instead of the sign-in redirect), although the browser was reported as Android. Facepunch may have changed its login."
             : RefusalMessage +
               " (it answered with a page instead of the sign-in redirect). Facepunch may have changed its login.");
     }

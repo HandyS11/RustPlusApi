@@ -52,9 +52,9 @@ var rustPlus = new RustPlus(
   `rust-plus://rust-auth-session?…` address the user copies by hand. Without the callback,
   `RegisterWithRustPlusAsync` throws `InvalidOperationException` with the reason, the instructions
   and the login address.
-- **Windows.** The library reports a non-Windows browser to Facepunch on its `/app` steps only,
-  because Facepunch appears to block Windows browsers deliberately (it answers "Login Failed").
-  That may break again.
+- **Desktop browsers.** Since December 2026 Facepunch hands the token only to phone browsers, so
+  the library reports its browser to Facepunch as Android Chrome, on the `/app` steps only. That may
+  break again. 2.0.0-beta.10 and beta.11 predate the change and fail on every desktop.
 - **Debugging port.** While the login runs, the browser's DevTools port listens on `127.0.0.1`
   without authentication, so any local process could attach in that window. This is an accepted
   local risk. The browser picks the port itself as it starts, and the library reads it from the

@@ -106,8 +106,9 @@ receive, so the library captures that redirect inside the browser instead.
    `$XDG_CACHE_HOME/RustPlusApi.SteamLogin/<random>` (or `~/.cache/…`) on Linux, and
    `~/.var/app/<app-id>/cache/RustPlusApi.SteamLogin/<random>` for a Flatpak browser.
 3. **Open the login page**, `https://companion-rust.facepunch.com/login?returnUrl=%2Fapp%3FreturnUrl%3Drust-plus%3A%2F%2Frust-auth-session`,
-   and watch only Facepunch's `/app` and `/login-failed` pages. Nothing is injected into the page
-   and nothing is clicked.
+   and watch only Facepunch's `/app` and `/login-failed` pages. On the `/app` steps the browser is
+   reported as Android Chrome (see [Desktop browsers](#desktop-browsers)). Nothing is injected into
+   the page and nothing is clicked.
 4. **Capture the redirect.** When Facepunch answers with `rust-plus://rust-auth-session?…`, the
    library reads the Steam id and token from it and never follows it, so the official Rust+ desktop
    app is not launched.
@@ -118,11 +119,17 @@ receive, so the library captures that redirect inside the browser instead.
 
 `onLoginUrl` is called with the login URL first. The Rust+ auth token lives 14 days.
 
-### Windows
+### Desktop browsers
 
-Facepunch appears to block Windows browsers deliberately: it answers "Login Failed" to them. On
-Windows the library therefore reports a non-Windows browser to Facepunch, on its `/app` steps only.
-This is a workaround for behaviour Facepunch controls, so it may break again.
+Since December 2026, Facepunch's last step hands the token only to a browser whose user agent names
+Android or iOS. Every desktop browser (Windows, Linux or macOS) gets a page that sends it on to the
+Rust+ website instead, and nothing comes back. The library therefore reports its browser to
+Facepunch as Android Chrome, on the `/app` steps only: it rewrites the `User-Agent`,
+`Sec-CH-UA-Platform` and `Sec-CH-UA-Mobile` headers of those requests and nothing else. This is a
+workaround for behaviour Facepunch controls, so it may break again.
+
+Before December 2026, Facepunch refused only Windows browsers, with a "Login Failed" page, and the
+library reported them as Linux. That is why 2.0.0-beta.10 and beta.11 now fail on every desktop.
 
 ### When there is no browser to drive
 
@@ -147,8 +154,24 @@ var registration = new FcmRegistration
 ```
 
 The callback returns the `rust-plus://rust-auth-session?…` address the user copies from their own
-browser's developer tools (`PasteInstructions` says how). Surrounding whitespace, quotes and a
-leading `Location:` label are tolerated. Without the callback, `LoginAsync` throws
+browser's developer tools. Nothing calls back to your application: Facepunch only follows its own
+return addresses, so the address has to be carried over by hand. `PasteInstructions` tells the user
+how, in Chrome or Edge:
+
+1. Open the developer tools (F12) and, in the **Network** panel, tick **Keep log** (**Preserve
+   log** in older versions).
+2. Make the browser report a phone, because Facepunch hands the token only to phones: open
+   **Network conditions** (the icon next to the throttling menu), untick **Use browser default**
+   under **User agent**, and pick the **Chrome — Android Mobile** preset. The device toolbar
+   (Ctrl+Shift+M) with a phone selected works too.
+3. Open the login address and sign in to Steam **once**. When it works, nothing visible happens:
+   the browser cannot open `rust-plus://`, so it stays where it is. Signing in again only starts a
+   new login.
+4. In the Network panel, right-click the failed request named `rust-auth-session?steamId=…` and
+   choose **Copy → Copy URL**. That is the address. (It is also the `Location` response header of
+   the request named `app?returnUrl=rust-plus://rust-auth-session` just before it.)
+
+Surrounding whitespace, quotes and a leading `Location:` label are tolerated. Without the callback, `LoginAsync` throws
 `InvalidOperationException` with the message `{reason} {PasteInstructions} Login address: {loginUrl}`.
 
 ### Failures
@@ -156,9 +179,9 @@ leading `Location:` label are tolerated. Without the callback, `LoginAsync` thro
 - **"The browser window was closed before the Steam login finished."** You closed the window early.
 - **"Facepunch refused the Steam login at its last step (it answered with a page instead of the
   sign-in redirect). Facepunch may have changed its login."** Facepunch answered its final `/app`
-  step with its "Login Failed" page instead of the redirect; the window closes at once, so you may
-  only glimpse it. On Windows that is usually the block above. If the message adds "although the
-  browser was reported as non-Windows", the workaround no longer gets past Facepunch's check.
+  step with a page instead of the redirect; the window closes at once, so you may only glimpse it.
+  That is the desktop block above. If the message adds "although the browser was reported as
+  Android", the workaround no longer gets past Facepunch's check.
 - **"Facepunch showed its Login Failed page (reason: …). Start the login again."** Facepunch sent
   the browser to its Login Failed page. With `reason: cancelled` the login did not complete; start
   it again from the beginning.
@@ -187,11 +210,12 @@ constants drift when those apps change. The flow is ported from rustplus.js /
 those upstream sources. The offline test suite covers the deterministic parts; the live flow is
 validated by running the `RustPlus.Register.ConsoleApp` sample end to end.
 
-The Steam login is the most exposed of these. Facepunch has already changed it once: it stopped
-honouring ordinary `returnUrl` redirects and now ends the login with a `rust-plus://` redirect meant
-for its own app, and it appears to block Windows browsers. `SteamLoginService` depends on that
-redirect and on the Windows workaround staying valid. If Facepunch changes either again, expect
-"Facepunch refused the Steam login at its last step…".
+The Steam login is the most exposed of these. Facepunch has already changed it twice. In October
+2026 it stopped honouring ordinary `returnUrl` redirects and began ending the login with a
+`rust-plus://` redirect meant for its own app. In December 2026 it began sending that redirect to
+phone browsers only. `SteamLoginService` depends on that redirect and on the Android workaround
+staying valid. If Facepunch changes either again, expect "Facepunch refused the Steam login at its
+last step…".
 
 ## Loading credentials back
 
