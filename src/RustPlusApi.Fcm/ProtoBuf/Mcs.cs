@@ -302,7 +302,7 @@ public sealed class Extension
     public int Id { get; set; }
 
     /// <summary>Raw binary payload of the extension.</summary>
-    [ProtoMember(2, IsRequired = true)]
+    [ProtoMember(2, IsRequired = true, OverwriteList = true)]
     public byte[] Data { get; set; } = null!;
 }
 
@@ -457,7 +457,7 @@ public sealed class DataMessageStanza
     public long? Status { get; set; }
 
     /// <summary>Raw binary payload, if present.</summary>
-    [ProtoMember(21)]
+    [ProtoMember(21, OverwriteList = true)]
     public byte[]? RawData { get; set; }
 
     /// <summary><see langword="true"/> if the client should ack this message immediately without batching.</summary>
