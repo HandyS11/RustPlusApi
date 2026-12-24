@@ -111,6 +111,34 @@ public class McsRoundTripTests
         Assert.Equal("body", result.AppDatas[1].Key);
     }
 
+    /// <summary>
+    /// Protobuf keeps the last occurrence of a singular field, but protobuf-net appends a repeated
+    /// <c>bytes</c> field unless the member sets <c>OverwriteList</c>.
+    /// </summary>
+    [Fact]
+    public void Extension_RepeatedData_KeepsLastOccurrence()
+    {
+        // Id (field 1) = 7, then Data (field 2) twice.
+        using var stream = new MemoryStream([0x08, 0x07, 0x12, 0x02, 0x01, 0x02, 0x12, 0x01, 0x03]);
+
+        var result = Serializer.Deserialize<Extension>(stream);
+
+        Assert.Equal(7, result.Id);
+        Assert.Equal((byte[])[0x03], result.Data);
+    }
+
+    /// <inheritdoc cref="Extension_RepeatedData_KeepsLastOccurrence"/>
+    [Fact]
+    public void DataMessageStanza_RepeatedRawData_KeepsLastOccurrence()
+    {
+        // RawData (field 21) twice.
+        using var stream = new MemoryStream([0xAA, 0x01, 0x02, 0x01, 0x02, 0xAA, 0x01, 0x01, 0x03]);
+
+        var result = Serializer.Deserialize<DataMessageStanza>(stream);
+
+        Assert.Equal((byte[])[0x03], result.RawData);
+    }
+
     [Fact]
     public void Utils_TagMapping_IsBidirectional()
     {
