@@ -43,8 +43,8 @@
     <!-- Analyzers -->
     <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" />
     <PackageVersion Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.13.4" />
-    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.0" />
-    <PackageVersion Include="Roslynator.Formatting.Analyzers" Version="5.1.0" />
+    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.1" />
+    <PackageVersion Include="Roslynator.Formatting.Analyzers" Version="5.1.1" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
   </ItemGroup>
   <ItemGroup>
