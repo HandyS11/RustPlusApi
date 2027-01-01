@@ -5,6 +5,7 @@ using ProtoHeldAttachment = RustPlusContracts.AppCameraView.HeldAttachment;
 using ProtoHeldItem = RustPlusContracts.AppCameraView.HeldItem;
 using ProtoVisibleEntity = RustPlusContracts.AppCameraView.VisibleEntity;
 using ProtoVisiblePlayer = RustPlusContracts.AppCameraView.VisiblePlayer;
+using ProtoVector4 = RustPlusContracts.Vector4;
 
 // ReSharper disable MemberCanBePrivate.Global
 
@@ -58,7 +59,15 @@ public static class AppCameraViewToModel
             Variant = entity.Variant,
             Figure = entity.Figure?.ToCameraViewPlayer(),
             FigurePose = entity.FigurePose,
-            CoatSeed = entity.CoatSeed
+            CoatSeed = entity.CoatSeed,
+            WallpaperSkin = entity.WallpaperSkin,
+            WallpaperSkin2 = entity.WallpaperSkin2,
+            WallpaperRotation = entity.WallpaperRotation,
+            WallpaperRotation2 = entity.WallpaperRotation2,
+            Pivots = [.. entity.Pivots.Select(ToQuaternion)],
+            Values = entity.Values ?? [],
+            LastEvent = entity.LastEvent,
+            EventCount = entity.EventCount
         };
     }
 
@@ -80,6 +89,8 @@ public static class AppCameraViewToModel
             WearingParts = player.WearingParts ?? [],
             ModelFlags = player.ModelFlags,
             MountPose = player.MountPose,
+            MountPrefabId = player.MountPrefabId,
+            MountId = player.MountId,
             WaterLevel = player.WaterLevel,
             BodyParts = player.BodyParts ?? [],
             SkinSet = player.SkinSet,
@@ -118,6 +129,17 @@ public static class AppCameraViewToModel
         };
     }
 
+    /// <summary>Maps a protobuf <see cref="ProtoVector4"/> that holds a rotation to a
+    /// <see cref="Quaternion"/>.</summary>
+    /// <param name="rotation">The protobuf vector (quaternion components).</param>
+    public static Quaternion ToQuaternion(this ProtoVector4 rotation)
+    {
+        return new Quaternion
+        {
+            X = rotation.X, Y = rotation.Y, Z = rotation.Z, W = rotation.W
+        };
+    }
+
     /// <summary>Maps a camera view into <typeparamref name="T"/>, so the plain view and the event argument
     /// cannot drift apart.</summary>
     /// <typeparam name="T">The view type to build.</typeparam>
@@ -132,6 +154,7 @@ public static class AppCameraViewToModel
             CameraRotation = appCameraView.CameraRotation.ToVector3(),
             Hour = appCameraView.Hour,
             IsFullSnapshot = appCameraView.AllEntities,
+            Time = appCameraView.ShouldSerializeTime() ? appCameraView.Time : null,
             Entities = appCameraView.VisibleEntities.ToCameraViewEntities(),
             RemovedEntityIds = appCameraView.RemovedEntities ?? []
         };

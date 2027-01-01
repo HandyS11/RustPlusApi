@@ -161,6 +161,20 @@ public class CameraModelMapperTests
         Assert.Equal(0f, SampledRays(0f).ToCameraRaysEvent().SampleJitter);
     }
 
+    [Fact]
+    public void ToCameraFrame_Time_IsMappedOnlyWhenReported()
+    {
+        // time arrived in server build 27502668; an older server does not send it.
+        var rays = SampledRays(0.5f);
+        Assert.Null(rays.ToCameraFrame().Time);
+        Assert.Null(rays.ToCameraRaysEvent().Time);
+
+        rays.Time = 86_400.125;
+
+        Assert.Equal(86_400.125, rays.ToCameraFrame().Time);
+        Assert.Equal(86_400.125, rays.ToCameraRaysEvent().Time);
+    }
+
     private static AppCameraRays SampledRays(float sampleJitter) => new()
     {
         VerticalFov = 65f,

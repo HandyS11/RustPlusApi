@@ -46,8 +46,8 @@ public class RustPlusLoggingTests
     [Fact]
     public void CameraTreesBroadcast_IsConsumed_NotLoggedAsUnknown()
     {
-        // Every camera viewer receives tree cells since server build 27096015; they feed the
-        // known-tree-cell bookkeeping and must not raise an "unknown broadcast" warning each time.
+        // Every camera viewer receives tree cells since server build 27096015; they are not exposed yet
+        // and must not raise an "unknown broadcast" warning each time.
         var factory = new SpyLoggerFactory();
         using var client = new TestableRustPlus(factory);
 

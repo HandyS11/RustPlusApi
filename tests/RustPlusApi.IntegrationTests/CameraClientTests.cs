@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ProtoBuf;
 using RustPlusApi.Data.Cameras;
 using RustPlusApi.Data.Events;
 using RustPlusApi.MockServer;
@@ -91,8 +92,6 @@ public class CameraClientTests
         var subscribe = Assert.Single(subscribes);
         Assert.Equal("CAM01", subscribe.CameraId);
         Assert.Equal(1u, subscribe.Version);
-        // protobuf-net reads an absent repeated field back as null: no known cells.
-        Assert.Null(subscribe.KnownTreeCells);
     }
 
     [Fact]
@@ -205,8 +204,10 @@ public class CameraClientTests
     }
 
     [Fact]
-    public async Task SubscribeToCameraAsync_AfterTreeCells_SendsThemAsKnown()
+    public async Task SubscribeToCameraAsync_AfterTreeCells_SendsTheSameSubscribe()
     {
+        // Server build 27502668 removed known_tree_cells (field 3) and keeps track of the cells itself,
+        // so the cells a client has received must not change what it sends.
         var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
         await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
         server.Start();
@@ -216,80 +217,21 @@ public class CameraClientTests
         await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
 
         await server.BroadcastAsync(MockResponses.CameraTreesBroadcast((5, 7), (9, 3)));
-        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast((5, 8)));
         await WaitForBroadcastsProcessedAsync(server, client);
         await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
 
-        // Cell 5 was re-sent at version 8, so only its latest version counts as known.
-        Assert.Equal(
-            [(5UL << 32) | 8, (9UL << 32) | 3],
-            subscribes.ToArray()[^1].KnownTreeCells.Order());
+        // camera_id = "CAM01", version = 1, skip_rays = false. Unknown fields survive a protobuf-net
+        // round trip, so a field 3 sent by the client would show up here.
+        byte[] expected = [0x0A, 0x05, .. "CAM01"u8, 0x10, 0x01, 0x20, 0x00];
+        Assert.Equal(2, subscribes.Count);
+        Assert.All(subscribes, subscribe => Assert.Equal(expected, Serialize(subscribe)));
     }
 
-    [Theory]
-    [InlineData(4096, 4096)] // a whole 6.4 km map of 100 m cells: all kept
-    [InlineData(4097, 1)] // one new cell past the cap: the set restarts from that cell
-    public async Task SubscribeToCameraAsync_KnownTreeCells_AreCappedAgainstAnUnboundedServer(
-        int cellsSent,
-        int cellsKnown)
+    private static byte[] Serialize(AppCameraSubscribe subscribe)
     {
-        var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
-        await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
-        server.Start();
-        await using var client =
-            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
-        await client.ConnectAsync().WaitAsync(Timeout);
-
-        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast(
-            [.. Enumerable.Range(0, cellsSent).Select(index => ((uint)index, 1u))]));
-        await WaitForBroadcastsProcessedAsync(server, client);
-        await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
-
-        var known = Assert.Single(subscribes).KnownTreeCells;
-        Assert.Equal(cellsKnown, known.Length);
-        Assert.Contains(((ulong)(cellsSent - 1) << 32) | 1, known);
-    }
-
-    [Fact]
-    public async Task SubscribeToCameraAsync_KnownCellResentAtTheCap_IsUpdatedNotCleared()
-    {
-        var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
-        await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
-        server.Start();
-        await using var client =
-            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
-        await client.ConnectAsync().WaitAsync(Timeout);
-
-        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast(
-            [.. Enumerable.Range(0, 4096).Select(index => ((uint)index, 1u))]));
-        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast((0, 2)));
-        await WaitForBroadcastsProcessedAsync(server, client);
-        await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
-
-        var known = Assert.Single(subscribes).KnownTreeCells;
-        Assert.Equal(4096, known.Length);
-        Assert.Contains((0UL << 32) | 2, known);
-    }
-
-    [Fact]
-    public async Task SubscribeToCameraAsync_AfterReconnect_SendsNoKnownTreeCells()
-    {
-        // A server restart renumbers its cell versions, so cells known on a previous connection
-        // must not be reported on the next one.
-        var subscribes = new ConcurrentQueue<AppCameraSubscribe>();
-        await using var server = new MockRustPlusServer(CaptureSubscribes(subscribes));
-        server.Start();
-        await using var client =
-            new RustPlus(new DirectConnection(MockRustPlusServer.Host, server.Port, PlayerId, PlayerToken));
-        await client.ConnectAsync().WaitAsync(Timeout);
-        await server.BroadcastAsync(MockResponses.CameraTreesBroadcast((5, 7)));
-        await WaitForBroadcastsProcessedAsync(server, client);
-
-        await client.DisconnectAsync().WaitAsync(Timeout);
-        await client.ConnectAsync().WaitAsync(Timeout);
-        await client.SubscribeToCameraAsync("CAM01").WaitAsync(Timeout);
-
-        Assert.Null(Assert.Single(subscribes).KnownTreeCells);
+        using var stream = new MemoryStream();
+        Serializer.Serialize(stream, subscribe);
+        return stream.ToArray();
     }
 
     private static Func<AppRequest, AppMessage?> CaptureSubscribes(ConcurrentQueue<AppCameraSubscribe> subscribes) =>

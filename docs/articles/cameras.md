@@ -60,9 +60,9 @@ await rustPlus.UnsubscribeFromCameraAsync();
 
 `SubscribeToCameraAsync(cameraId)` asks for camera view version 1 (`CameraViewVersion.Rays`),
 the lowest a current server accepts. Since build 27096015 the server also streams the trees
-around the camera, cell by cell (`AppTreeCells`). The client tracks which cells it has received
-and lists them when it re-subscribes, so the server only sends what changed. Trees are not
-exposed by the API yet. Version 2 adds the entities in view; see
+around the camera, cell by cell (`AppTreeCells`). Since build 27502668 the server remembers which
+cells it has sent to each connection, so a subscribe no longer lists them. Trees are not exposed by
+the API yet. Version 2 adds the entities in view; see
 [The entity view](#the-entity-view-view-version-2-rust-premium).
 
 A camera subscribe can fail with the following codes, listed in the order the server checks
@@ -159,7 +159,8 @@ render (about 20 a second) through `OnCameraViewReceived`. Each entity carries i
 position and rotation, and the state that changes how it looks. That covers building grades and
 skins, open/on flags, a turret's aim, crop growth, and for players their pose, clothing, body
 parts and what they hold. This is what lets a client draw a scene with real models instead of
-coloured rays.
+coloured rays. Since build 27502668 it also covers wallpaper, what a player is mounted on, and how an
+entity's moving parts are posed (`Pivots`, `Values`, `LastEvent`).
 
 Ask for it with `CameraSubscribeOptions`:
 
@@ -207,6 +208,10 @@ How the views combine:
   only within 30 m, and trees never do: they still arrive cell by cell.
 - Entity ids are obscured with a key the server picks each time the camera starts rendering. They
   are stable while you watch, but do not match them against other requests.
+
+`CameraView.Time` and `CameraFrame.Time` say when each was captured, in seconds on the same server
+clock, so you can line views up with frames or interpolate between them. Both are `null` on servers
+before build 27502668.
 
 Units differ from the ray frames: `CameraView.CameraRotation` is in radians, but each entity's
 `Rotation` is in **degrees**. An entity's `Scale`, `FruitScale` and `Health` default to `1`. The

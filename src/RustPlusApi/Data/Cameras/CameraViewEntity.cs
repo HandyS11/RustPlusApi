@@ -91,4 +91,40 @@ public sealed record CameraViewEntity
 
     /// <summary>A farm animal's coat pattern seed, obscured like <see cref="EntityId"/>.</summary>
     public int CoatSeed { get; init; }
+
+    /// <summary>Skin id of the wallpaper on a building block's first side, or <c>0</c> without
+    /// one.</summary>
+    public ulong WallpaperSkin { get; init; }
+
+    /// <summary>Skin id of the wallpaper on a building block's second side, or <c>0</c> without
+    /// one.</summary>
+    public ulong WallpaperSkin2 { get; init; }
+
+    /// <summary>How far the first side's wallpaper is turned, in degrees.</summary>
+    public float WallpaperRotation { get; init; }
+
+    /// <summary>How far the second side's wallpaper is turned, in degrees.</summary>
+    public float WallpaperRotation2 { get; init; }
+
+    /// <summary>
+    /// Local rotations of the entity's moving parts, in an order fixed per kind of entity: yaw then pitch
+    /// for an auto-turret, a CCTV camera, an MLRS or a mounted weapon, for example. Empty for an entity
+    /// without any.
+    /// </summary>
+    public IReadOnlyList<Quaternion> Pivots { get; init; } = [];
+
+    /// <summary>
+    /// Numbers that drive the entity's animation, whose meaning depends on the entity: a catapult's or
+    /// mounted weapon's reload progress, a swing's angle, or a SAM site's pitch from 0 to 1, for example.
+    /// Empty for an entity without any.
+    /// </summary>
+    public IReadOnlyList<float> Values { get; init; } = [];
+
+    /// <summary>The last one-off animation the entity played, such as a weapon firing, numbered from 1
+    /// per kind of entity; <c>0</c> when none has played.</summary>
+    public int LastEvent { get; init; }
+
+    /// <summary>How many one-off animations the entity has played; it changes each time one
+    /// starts.</summary>
+    public uint EventCount { get; init; }
 }

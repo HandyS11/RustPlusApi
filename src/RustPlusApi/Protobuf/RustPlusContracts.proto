@@ -415,7 +415,6 @@ message AppNewClanMessage {
 message AppCameraSubscribe {
 	required string camera_id = 1;
 	optional uint32 version = 2;
-	repeated uint64 known_tree_cells = 3;
 	optional bool skip_rays = 4;
 }
 
@@ -446,6 +445,7 @@ message AppCameraRays {
 	optional int32 sample_count = 10;
 	optional float sample_jitter = 11;
 	optional uint32 jitter_seed = 12;
+	optional double time = 13;
 
 	enum EntityType {
 		Tree = 1;
@@ -474,6 +474,7 @@ message AppCameraView {
 	repeated AppCameraView.VisibleEntity visible_entities = 5;
 	repeated uint64 removed_entities = 6;
 	optional bool all_entities = 7;
+	optional double time = 8;
 
 	message HeldAttachment {
 		optional uint32 prefab_id = 1;
@@ -523,6 +524,14 @@ message AppCameraView {
 		optional VisiblePlayer figure = 22;
 		optional int32 figure_pose = 23;
 		optional int32 coat_seed = 24;
+		optional uint64 wallpaper_skin = 25;
+		optional uint64 wallpaper_skin2 = 26;
+		optional float wallpaper_rotation = 27;
+		optional float wallpaper_rotation2 = 28;
+		repeated Vector4 pivots = 29;
+		repeated float values = 30;
+		optional int32 last_event = 31;
+		optional uint32 event_count = 32;
 	}
 
 	message VisiblePlayer {
@@ -540,6 +549,8 @@ message AppCameraView {
 		optional uint32 held_action_count = 12;
 		repeated HeldItem carried = 13;
 		repeated uint32 wearing_parts = 14;
+		optional uint32 mount_prefab_id = 15;
+		optional uint64 mount_id = 16;
 	}
 }
 
@@ -548,6 +559,8 @@ message AppTreeCells {
 	optional int32 grid_size = 2;
 	optional float radius = 3;
 	repeated AppTreeCells.Cell cells = 4;
+	optional uint32 generation = 5;
+	repeated uint32 dropped = 6;
 
 	message Cell {
 		optional uint32 index = 1;

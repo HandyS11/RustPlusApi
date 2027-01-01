@@ -35,6 +35,12 @@ public record CameraView
     /// </summary>
     public bool IsFullSnapshot { get; init; }
 
+    /// <summary>
+    /// When the server described this view, in seconds on its own clock, if reported (since build
+    /// 27502668). Comparable with <see cref="CameraFrame.Time"/>; only differences mean anything.
+    /// </summary>
+    public double? Time { get; init; }
+
     /// <summary>The entities that appeared or changed since the last view, or every entity in view when
     /// <see cref="IsFullSnapshot"/> is set.</summary>
     public IReadOnlyList<CameraViewEntity> Entities { get; init; } = [];

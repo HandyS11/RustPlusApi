@@ -104,7 +104,25 @@ public class CameraViewMapperTests
                 Wearings = [15]
             },
             FigurePose = 16,
-            CoatSeed = -17
+            CoatSeed = -17,
+            WallpaperSkin = 18,
+            WallpaperSkin2 = 19,
+            WallpaperRotation = 90,
+            WallpaperRotation2 = 180,
+            Pivots =
+            {
+                new Vector4
+                {
+                    X = 0.1f, Y = 0.2f, Z = 0.3f, W = 0.9f
+                },
+                new Vector4
+                {
+                    W = 1
+                }
+            },
+            Values = [0.5f, 0f],
+            LastEvent = 1,
+            EventCount = 20
         };
 
         var model = entity.ToCameraViewEntity();
@@ -131,6 +149,25 @@ public class CameraViewMapperTests
         Assert.Equal([15], Assert.IsType<CameraViewPlayer>(model.Figure).Wearing);
         Assert.Equal(16, model.FigurePose);
         Assert.Equal(-17, model.CoatSeed);
+        Assert.Equal(18UL, model.WallpaperSkin);
+        Assert.Equal(19UL, model.WallpaperSkin2);
+        Assert.Equal(90f, model.WallpaperRotation);
+        Assert.Equal(180f, model.WallpaperRotation2);
+        Assert.Equal(
+            [
+                new Quaternion
+                {
+                    X = 0.1f, Y = 0.2f, Z = 0.3f, W = 0.9f
+                },
+                new Quaternion
+                {
+                    W = 1
+                }
+            ],
+            model.Pivots);
+        Assert.Equal([0.5f, 0f], model.Values);
+        Assert.Equal(1, model.LastEvent);
+        Assert.Equal(20u, model.EventCount);
         Assert.Null(model.Player);
         Assert.Null(model.Name);
     }
@@ -162,6 +199,8 @@ public class CameraViewMapperTests
         Assert.Equal(0, model.Grade);
         Assert.Equal(new Data.Cameras.Vector3(), model.Position);
         Assert.Equal(new Data.Cameras.Vector3(), model.Spin);
+        Assert.Empty(model.Pivots);
+        Assert.Empty(model.Values);
         Assert.Null(model.Player);
         Assert.Null(model.Figure);
     }
@@ -187,6 +226,8 @@ public class CameraViewMapperTests
             Pose = AppCameraView.PlayerPose.Mounted,
             ModelFlags = 18,
             MountPose = 19,
+            MountPrefabId = 24,
+            MountId = 25,
             WaterLevel = 0.4f,
             Gesture = 20,
             HeldAction = 21,
@@ -203,6 +244,8 @@ public class CameraViewMapperTests
         Assert.Equal(CameraViewPlayerPose.Mounted, player.Pose);
         Assert.Equal(18, player.ModelFlags);
         Assert.Equal(19, player.MountPose);
+        Assert.Equal(24u, player.MountPrefabId);
+        Assert.Equal(25UL, player.MountId);
         Assert.Equal(0.4f, player.WaterLevel);
         Assert.Equal(20u, player.Gesture);
         Assert.Equal(21, player.HeldAction);
@@ -211,6 +254,20 @@ public class CameraViewMapperTests
         Assert.Equal(23u, carried.PrefabId);
         Assert.True(carried.Holstered);
         Assert.Empty(carried.Attachments);
+    }
+
+    [Fact]
+    public void ToCameraView_Time_IsMappedOnlyWhenReported()
+    {
+        // time arrived in server build 27502668; an older server does not send it.
+        var proto = new AppCameraView();
+        Assert.Null(proto.ToCameraView().Time);
+        Assert.Null(proto.ToCameraViewEvent().Time);
+
+        proto.Time = 86_400.125;
+
+        Assert.Equal(86_400.125, proto.ToCameraView().Time);
+        Assert.Equal(86_400.125, proto.ToCameraViewEvent().Time);
     }
 
     [Fact]

@@ -44,7 +44,8 @@ public static class AppCameraToModel
             SampleRotation = appCameraRays.SampleRotation?.ToVector3(),
             SampleCount = appCameraRays.ShouldSerializeSampleCount() ? appCameraRays.SampleCount : null,
             SampleJitter = appCameraRays.ShouldSerializeSampleJitter() ? appCameraRays.SampleJitter : null,
-            JitterSeed = appCameraRays.ShouldSerializeJitterSeed() ? appCameraRays.JitterSeed : null
+            JitterSeed = appCameraRays.ShouldSerializeJitterSeed() ? appCameraRays.JitterSeed : null,
+            Time = appCameraRays.ShouldSerializeTime() ? appCameraRays.Time : null
         };
     }
 
@@ -65,7 +66,8 @@ public static class AppCameraToModel
             SampleRotation = appCameraRays.SampleRotation?.ToVector3(),
             SampleCount = appCameraRays.ShouldSerializeSampleCount() ? appCameraRays.SampleCount : null,
             SampleJitter = appCameraRays.ShouldSerializeSampleJitter() ? appCameraRays.SampleJitter : null,
-            JitterSeed = appCameraRays.ShouldSerializeJitterSeed() ? appCameraRays.JitterSeed : null
+            JitterSeed = appCameraRays.ShouldSerializeJitterSeed() ? appCameraRays.JitterSeed : null,
+            Time = appCameraRays.ShouldSerializeTime() ? appCameraRays.Time : null
         };
     }
 
