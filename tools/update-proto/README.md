@@ -39,7 +39,9 @@ cd tools/update-proto
 ```
 
 Exit `0` = the committed proto matches the current server; exit `1` = changes found (written
-to `out/proto.diff` and printed). **The diff is the deliverable**: review it, apply the
+to `out/proto.diff` and printed); exit `3` = the same, but committed fields are gone (listed in
+`out/lost-fields.txt`, see **Field-loss guard**). Any other code means the pipeline itself failed.
+**The diff is the deliverable**: review it, apply the
 genuine wire changes to [`RustPlusContracts.proto`](../../src/RustPlusApi/Protobuf/RustPlusContracts.proto),
 rebuild, and open a PR.
 
@@ -93,7 +95,8 @@ where 13 committed fields (`AppSendMessage.message`, `AppCameraSubscribe.camera_
 `AppError.error`, …) appeared to have been deleted by a game update. They had not been.
 
 So ProtoGen now **fails with exit code 3** if any field in the committed proto is missing from the
-regenerated one, naming each loss. Messages outside the authoritative closure are exempt: they are
+regenerated one, naming each loss. `update-proto.sh` still writes the diff, then exits 3 as well, and
+the ProtoRefresh workflow opens a drift issue that lists the fields. Messages outside the authoritative closure are exempt: they are
 copied verbatim from the committed proto and cannot lose anything.
 
 It likewise **fails with exit code 4** when a root message (`AppRequest`/`AppMessage`) is absent
@@ -103,7 +106,9 @@ a total parse failure would otherwise be reported as "no changes, the committed 
 current server". Unknown command-line options are rejected (exit 2) rather than ignored, so a
 mistyped `--allow-field-removal` cannot look like it took effect.
 
-Facepunch can of course genuinely remove a field. Confirm that deliberately:
+Facepunch can of course genuinely remove a field: build `27502668` dropped
+`AppCameraSubscribe.known_tree_cells`. Once you have confirmed it, delete the field from the committed
+proto and the guard is satisfied. To regenerate the proto without it first:
 
 ```bash
 dotnet run --project ProtoGen -- <decompiled.cs> <committed.proto> <out.proto> --allow-field-removal
@@ -132,6 +137,8 @@ diff, ship any delta. We watch the **authoritative server**, never the community
 
 This is automated by [`.github/workflows/ProtoRefresh.yml`](../../.github/workflows/ProtoRefresh.yml):
 every Thursday 21:00 UTC (gated to the first of the month) it runs the full pipeline and, on
-drift, opens/updates a `proto-drift` issue with the diff. It can also be run on demand via
+drift, opens/updates a `proto-drift` issue with the diff. The gate goes by the Thursday the run was
+scheduled for, because GitHub can start it hours late, on the Friday. A red run means the check itself
+broke, not that the proto drifted. It can also be run on demand via
 **workflow_dispatch**. It never auto-applies the proto — new fields usually need matching
 model/mapper changes.
