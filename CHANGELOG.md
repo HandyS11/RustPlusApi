@@ -9,7 +9,18 @@ Version 2.0.0 is in beta, and a beta can change the API of the one before it. Wh
 > [!NOTE]
 > Not released yet. This section collects what has been merged into `develop` since beta.12, and becomes the beta.13 release notes.
 
-beta.13 follows the camera protocol of Rust server build 27502668. Cameras keep working with beta.12 on that build: it ignores the one field that was removed.
+beta.13 follows the camera protocol of Rust server build 27502668, and updates protobuf-net, which fixes a denial-of-service problem. Going by the decompiled server, cameras keep working with beta.12 on that build: it ignores the one field that was removed.
+
+### Upgrading from beta.12
+
+Update the packages you use together:
+
+```sh
+dotnet add package RustPlusApi --version 2.0.0-beta.13
+# …and any other RustPlusApi.* package you reference
+```
+
+One generated member is gone: `RustPlusContracts.AppCameraSubscribe.KnownTreeCells`. That only matters if you build camera subscribe requests yourself instead of calling `SubscribeToCameraAsync`. Delete the assignment: the server no longer reads the field. Nothing else was removed or changed in the public API.
 
 ### Added
 
@@ -19,6 +30,40 @@ beta.13 follows the camera protocol of Rust server build 27502668. Cameras keep 
 ### Changed
 
 - **A camera subscribe no longer lists the tree cells the client has.** The server removed `known_tree_cells` from the protocol and now remembers what it sent to each connection.
+
+### Fixed
+
+- **FCM: a repeated `bytes` field keeps its last value.** `Extension.Data` and `DataMessageStanza.RawData` used to join the values together when a message carried the field more than once. The protobuf specification says the last one wins.
+
+### Notes
+
+- The camera changes were read from the decompiled server and are covered by tests, but have not been checked against a live server yet. Ray encoding and sampling did not change in this build.
+- Shipped dependencies:
+  - protobuf-net 3.4.68 (was 3.4.52). [3.4.57](https://github.com/protobuf-net/protobuf-net/releases/tag/3.4.57) fixed a security problem: a small message that mixed a repeated field with other fields could cost a great deal of CPU to read.
+  - SixLabors.ImageSharp stays at 2.1.13.
+
+---
+
+### What's Changed
+
+#### Features
+
+- feat(camera): follow the server build 27502668 camera protocol ([#183](https://github.com/HandyS11/RustPlusApi/pull/183))
+
+#### Documentation
+
+- docs: mark beta.12 as released in the changelog ([#180](https://github.com/HandyS11/RustPlusApi/pull/180))
+
+#### Dependencies
+
+- Bump the nuget group with 3 updates ([#181](https://github.com/HandyS11/RustPlusApi/pull/181))
+- Bump the nuget group with 4 updates ([#182](https://github.com/HandyS11/RustPlusApi/pull/182))
+
+#### Internal
+
+- ci: report removed proto fields as drift and gate on the scheduled Thursday ([#184](https://github.com/HandyS11/RustPlusApi/pull/184))
+
+**Full Changelog**: [v2.0.0-beta.12...develop](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.12...develop)
 
 ## [2.0.0-beta.12] - 2026-12-21
 
