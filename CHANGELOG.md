@@ -4,10 +4,7 @@ Every release of RustPlusApi, newest first. All six packages ship under one vers
 
 Version 2.0.0 is in beta, and a beta can change the API of the one before it. When it does, its entry says what to change, near the top.
 
-## [2.0.0-beta.13] - Unreleased
-
-> [!NOTE]
-> Not released yet. This section collects what has been merged into `develop` since beta.12, and becomes the beta.13 release notes.
+## [2.0.0-beta.13] - 2027-01-01
 
 beta.13 follows the camera protocol of Rust server build 27502668, and updates protobuf-net, which fixes a denial-of-service problem. Going by the decompiled server, cameras keep working with beta.12 on that build: it ignores the one field that was removed.
 
@@ -53,6 +50,7 @@ One generated member is gone: `RustPlusContracts.AppCameraSubscribe.KnownTreeCel
 #### Documentation
 
 - docs: mark beta.12 as released in the changelog ([#180](https://github.com/HandyS11/RustPlusApi/pull/180))
+- docs: complete the beta.13 changelog for release ([#185](https://github.com/HandyS11/RustPlusApi/pull/185))
 
 #### Dependencies
 
@@ -63,7 +61,7 @@ One generated member is gone: `RustPlusContracts.AppCameraSubscribe.KnownTreeCel
 
 - ci: report removed proto fields as drift and gate on the scheduled Thursday ([#184](https://github.com/HandyS11/RustPlusApi/pull/184))
 
-**Full Changelog**: [v2.0.0-beta.12...develop](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.12...develop)
+**Full Changelog**: [v2.0.0-beta.12...v2.0.0-beta.13](https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.12...v2.0.0-beta.13)
 
 ## [2.0.0-beta.12] - 2026-12-21
 
@@ -1393,7 +1391,7 @@ await rustPlus.GetInfoAsync(message =>
 
 **Full Changelog**: [commits up to 1.0.1](https://github.com/HandyS11/RustPlusApi/commits/1.0.1)
 
-[2.0.0-beta.13]: https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.12...develop
+[2.0.0-beta.13]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.13
 [2.0.0-beta.12]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.12
 [2.0.0-beta.11]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.11
 [2.0.0-beta.10]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.10
