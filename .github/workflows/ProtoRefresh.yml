@@ -2,13 +2,14 @@ name: Proto Refresh Check
 
 # Authoritatively checks whether the Rust dedicated server's Companion contracts have drifted
 # from the committed RustPlusContracts.proto (Method A — see tools/update-proto/README.md).
-# On drift it opens (or comments on) a tracking issue with the diff; the regenerated proto is
-# NOT auto-applied because new fields usually need matching model/mapper changes by hand.
+# On drift it opens (or comments on) a tracking issue with the diff, and names any field that
+# disappeared; the regenerated proto is NOT auto-applied because new fields usually need matching
+# model/mapper changes by hand. A red run means the check itself broke.
 
 on:
   schedule:
     # Rust force-updates on the first Thursday of each month (~18:00–20:00 UTC). cron can't
-    # express "first Thursday", so run every Thursday at 21:00 UTC and gate on the day-of-month.
+    # express "first Thursday", so run every Thursday at 21:00 UTC and gate on the date.
     - cron: "0 21 * * 4"
   workflow_dispatch: {}
 
@@ -22,10 +23,14 @@ jobs:
     steps:
       - name: First-Thursday gate
         id: gate
+        # GitHub can start a scheduled run hours late, on the Friday (UTC). Judge the Thursday the
+        # run was scheduled for, i.e. the latest one, rather than the day it happens to start.
         run: |
+          days_since_thursday=$(( ($(date -u +%u) + 3) % 7 ))
+          thursday="$(date -u -d "${days_since_thursday} days ago" +%-d)"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$(date -u +%-d)" -le 7 ]; then
+          elif [ "$thursday" -le 7 ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -70,31 +75,36 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload diff artifact
-        if: steps.gate.outputs.run == 'true' && steps.refresh.outputs.exit_code == '1'
+        if: steps.gate.outputs.run == 'true' && (steps.refresh.outputs.exit_code == '1' || steps.refresh.outputs.exit_code == '3')
         uses: actions/upload-artifact@v7
         with:
           name: proto-diff
           path: tools/update-proto/out/proto.diff
 
-      # 0 = clean, 1 = drift (handled below). Anything else is a pipeline/tool failure —
-      # notably ProtoGen's field-loss guard (exit 3) — and must go red rather than quietly
-      # producing no issue.
+      # 0 = clean, 1 = drift, 3 = drift in which committed fields disappeared (both handled below).
+      # Anything else is a pipeline/tool failure and must go red rather than quietly producing no
+      # issue.
       - name: Fail on pipeline error
-        if: steps.gate.outputs.run == 'true' && steps.refresh.outputs.exit_code != '0' && steps.refresh.outputs.exit_code != '1'
+        if: steps.gate.outputs.run == 'true' && steps.refresh.outputs.exit_code != '0' && steps.refresh.outputs.exit_code != '1' && steps.refresh.outputs.exit_code != '3'
         run: |
           echo "::error::proto refresh failed with exit code ${{ steps.refresh.outputs.exit_code }} — see the 'Run proto refresh' step."
           exit 1
 
       - name: Open or update drift issue
-        if: steps.gate.outputs.run == 'true' && steps.refresh.outputs.exit_code == '1'
+        if: steps.gate.outputs.run == 'true' && (steps.refresh.outputs.exit_code == '1' || steps.refresh.outputs.exit_code == '3')
         env:
           GH_TOKEN: ${{ github.token }}
+          EXIT_CODE: ${{ steps.refresh.outputs.exit_code }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           manifest="tools/update-proto/rds/steamapps/appmanifest_258550.acf"
           build_id="$(grep -o '"buildid"[^0-9]*[0-9]*' "$manifest" 2>/dev/null | grep -o '[0-9]*' || echo unknown)"
           ilspy_version="$(cat tools/update-proto/decompiled/.ilspy-version 2>/dev/null || echo unknown)"
+          title="Proto drift detected"
+          if [ "$EXIT_CODE" = "3" ]; then
+            title="Proto drift detected, fields removed"
+          fi
 
           {
             echo "The Rust dedicated server's Companion contracts have drifted from the committed"
@@ -104,6 +114,23 @@ jobs:
             echo "- **Workflow run:** ${RUN_URL}"
             echo "- **Decompiler:** \`ilspycmd ${ilspy_version}\`"
             echo
+            if [ "$EXIT_CODE" = "3" ]; then
+              echo "> [!WARNING]"
+              echo "> Committed fields are missing from the regenerated proto. Either the server removed"
+              echo "> them, or ProtoGen could not read the decompiled code. Find out which before removing"
+              echo "> anything."
+              echo
+              # In a code block, so that "#3" is not turned into a link to issue 3.
+              echo '```'
+              cat tools/update-proto/out/lost-fields.txt
+              echo '```'
+              echo
+              echo "Download the run's \`decompiled-contracts\` artifact and look at the class of each message"
+              echo "above. If both the field and its \`case\` in \`Deserialize\` are gone, the removal is real. A"
+              echo "whole message emptying out, or many messages losing a field at once, points to a parser"
+              echo "gap instead."
+              echo
+            fi
             echo "Review the diff and apply the genuine wire changes (plus any matching \`Data/*\` model"
             echo "and \`Extensions/*\` mapper updates), then open a PR. See \`tools/update-proto/README.md\`."
             echo
@@ -126,6 +153,6 @@ jobs:
             echo "::notice::Updated existing drift issue #${existing}."
           else
             gh issue create --label proto-drift \
-              --title "Proto drift detected (server build ${build_id})" \
+              --title "${title} (server build ${build_id})" \
               --body-file /tmp/drift-body.md
           fi

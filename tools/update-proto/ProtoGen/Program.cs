@@ -6,8 +6,8 @@ using ProtoGen;
 //
 // Exit codes: 0 = written; 2 = usage/input error; 3 = committed fields went missing (see
 // FieldLossGuard); 4 = a root message was not found in the decompiled contracts. Drift itself
-// is not detected here — update-proto.sh diffs the output. Anything other than 0 or 1 fails
-// the ProtoRefresh workflow, so every non-zero code here surfaces as a red run.
+// is not detected here — update-proto.sh diffs the output. It passes 3 on, and the ProtoRefresh
+// workflow then opens an issue naming the lost fields; 2 and 4 surface as a red run.
 
 const int exitUsage = 2;
 const int exitFieldLoss = 3;
