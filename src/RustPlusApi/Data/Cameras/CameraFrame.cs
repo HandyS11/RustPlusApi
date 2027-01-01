@@ -63,4 +63,11 @@ public record CameraFrame
 
     /// <summary>Seed of the per-ray jitter offsets for this frame, if reported.</summary>
     public uint? JitterSeed { get; init; }
+
+    /// <summary>
+    /// When the camera was where this frame shows it, in seconds on the server's own clock, if reported
+    /// (since build 27502668). Comparable with <see cref="CameraView.Time"/>; only differences mean
+    /// anything.
+    /// </summary>
+    public double? Time { get; init; }
 }

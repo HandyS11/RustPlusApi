@@ -95,6 +95,7 @@ internal sealed class CameraCapture(IRustPlus rustPlus)
                     CameraRotation = view.CameraRotation,
                     Hour = view.Hour,
                     IsFullSnapshot = view.IsFullSnapshot,
+                    Time = view.Time,
                     Entities = [.. view.Entities.Select(Redact)],
                     RemovedEntityIds = view.RemovedEntityIds
                 });

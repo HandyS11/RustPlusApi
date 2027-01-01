@@ -25,6 +25,14 @@ public sealed record CameraViewPlayer
     /// <summary>The mount's pose type while mounted, otherwise <c>0</c>.</summary>
     public int MountPose { get; init; }
 
+    /// <summary>The game's id for the prefab of the seat or vehicle the player is mounted on, or
+    /// <c>0</c>.</summary>
+    public uint MountPrefabId { get; init; }
+
+    /// <summary>The <see cref="CameraViewEntity.EntityId"/> of what the player is mounted on, obscured
+    /// the same way, or <c>0</c>.</summary>
+    public ulong MountId { get; init; }
+
     /// <summary>How deep the player is in water, from 0 to 1 in steps of 0.1.</summary>
     public float WaterLevel { get; init; }
 

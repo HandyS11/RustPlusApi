@@ -4,6 +4,22 @@ Every release of RustPlusApi, newest first. All six packages ship under one vers
 
 Version 2.0.0 is in beta, and a beta can change the API of the one before it. When it does, its entry says what to change, near the top.
 
+## [2.0.0-beta.13] - Unreleased
+
+> [!NOTE]
+> Not released yet. This section collects what has been merged into `develop` since beta.12, and becomes the beta.13 release notes.
+
+beta.13 follows the camera protocol of Rust server build 27502668. Cameras keep working with beta.12 on that build: it ignores the one field that was removed.
+
+### Added
+
+- **When a frame or view was captured.** `CameraFrame.Time` and `CameraView.Time` give it in seconds on the same server clock, so views can be lined up with frames. Both are `null` on servers before build 27502668.
+- **More state in the entity view (Rust premium).** `CameraViewEntity` gains the wallpaper on both sides of a building block (`WallpaperSkin`, `WallpaperSkin2`, `WallpaperRotation`, `WallpaperRotation2`) and how an entity's moving parts are posed (`Pivots`, `Values`, `LastEvent`, `EventCount`). `CameraViewPlayer` gains what the player is mounted on (`MountPrefabId`, `MountId`). `Pivots` uses a new `Quaternion` record in `RustPlusApi.Data.Cameras`.
+
+### Changed
+
+- **A camera subscribe no longer lists the tree cells the client has.** The server removed `known_tree_cells` from the protocol and now remembers what it sent to each connection.
+
 ## [2.0.0-beta.12] - 2026-12-21
 
 beta.12 gets the Steam login working again. Around 19 December 2026 Facepunch began handing the Rust+ token to phone browsers only, so `RegisterWithRustPlusAsync` failed on every desktop with beta.10 and beta.11 ([#177](https://github.com/HandyS11/RustPlusApi/issues/177)).
@@ -1332,6 +1348,7 @@ await rustPlus.GetInfoAsync(message =>
 
 **Full Changelog**: [commits up to 1.0.1](https://github.com/HandyS11/RustPlusApi/commits/1.0.1)
 
+[2.0.0-beta.13]: https://github.com/HandyS11/RustPlusApi/compare/v2.0.0-beta.12...develop
 [2.0.0-beta.12]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.12
 [2.0.0-beta.11]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.11
 [2.0.0-beta.10]: https://github.com/HandyS11/RustPlusApi/releases/tag/v2.0.0-beta.10
